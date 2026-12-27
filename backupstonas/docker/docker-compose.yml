@@ -1,0 +1,22 @@
+version: "3.9"
+
+services:
+  backupstonas:
+    image: backupstonas:3.0.1
+    container_name: backupstonas
+    restart: unless-stopped
+    ports:
+      - "18080:18080"   # leitet nur auf HTTPS um
+      - "18443:18443"
+    volumes:
+      # Konfiguration, Token, Logs (persistent auf QNAP)
+      - /share/CACHEDEV1_DATA/backupstonas-data:/data
+      # Backup-Ziel (passe den Pfad an dein Share an)
+      - /share/Backup:/share/Backup
+      # Freigaben fuer die Auswahl "Ordner der NAS": je eine Zeile, immer nur lesend (:ro)
+      # - /share/Daten:/nas/Daten:ro
+      # - /share/Multimedia:/nas/Multimedia:ro
+      # Gelesen wird nur unter der Kennung eines eigenen Benutzers ohne Administratorrechte (id -u / id -G):
+      # NAS_USER, NAS_UID und NAS_GIDS unter environment setzen
+    environment:
+      - TZ=Europe/Berlin

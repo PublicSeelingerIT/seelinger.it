@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BackupsToNAS</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='12' width='52' height='18' rx='4' fill='%2314B8D4'/%3E%3Crect x='6' y='34' width='52' height='18' rx='4' fill='%230078D4'/%3E%3Ccircle cx='16' cy='21' r='3' fill='%23fff'/%3E%3Ccircle cx='16' cy='43' r='3' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{
+--bg:#0f1117;--surface:#1a1d2e;--border:#2d3148;--text:#e2e8f0;--muted:#94a3b8;
+--muted2:#64748b;--input-bg:#0f1117;--badge-ok-bg:#0f3a1a;--badge-ok:#4ade80;
+--badge-ok-border:#166534;--badge-err-bg:#3a0f0f;--badge-err:#f87171;
+--badge-err-border:#991b1b;--surface2:#0f1117;
+}
+body.light{
+--bg:#f1f5f9;--surface:#fff;--border:#cbd5e1;--text:#0f172a;--muted:#475569;
+--muted2:#94a3b8;--input-bg:#f8fafc;--badge-ok-bg:#dcfce7;--badge-ok:#16a34a;
+--badge-ok-border:#86efac;--badge-err-bg:#fee2e2;--badge-err:#dc2626;
+--badge-err-border:#fca5a5;--surface2:#f1f5f9;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background .2s,color .2s}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:20px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:10px}
+.badge{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600}
+.badge.connected{background:var(--badge-ok-bg);color:var(--badge-ok);border:1px solid var(--badge-ok-border)}
+.badge.disconnected{background:var(--badge-err-bg);color:var(--badge-err);border:1px solid var(--badge-err-border)}
+.badge.checking{background:#2a2a0f;color:#facc15;border:1px solid #854d0e}
+nav{background:var(--surface);border-bottom:1px solid var(--border);display:flex;padding:0 24px}
+nav button{background:none;border:none;color:var(--muted);padding:14px 20px;cursor:pointer;font-size:14px;font-weight:500;border-bottom:2px solid transparent;transition:all .2s}
+nav button:hover{color:var(--text)}
+nav button.active{color:#60a5fa;border-bottom-color:#60a5fa}
+main{padding:24px;max-width:900px;margin:0 auto}
+.tab{display:none}
+.tab.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.card .label{font-size:12px;color:var(--muted2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.card .value{font-size:22px;font-weight:700;color:var(--text)}
+.card .sub{font-size:12px;color:var(--muted);margin-top:4px}
+.card.ok .value{color:#4ade80}
+.card.err .value{color:#f87171}
+.section{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.section h3{font-size:14px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:16px}
+.log-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;font-family:monospace;font-size:12px;color:var(--muted);max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.folder-item{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;cursor:pointer;transition:border-color .2s}
+.folder-item:hover{border-color:#60a5fa}
+.folder-item input{accent-color:#60a5fa;width:16px;height:16px;flex-shrink:0}
+.folder-item label{font-size:13px;color:var(--text);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.form-row{margin-bottom:16px}
+.form-row label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.form-row input{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s}
+.form-row input[type=checkbox],.form-row input[type=radio]{width:auto;padding:0;margin:0 8px 0 0;vertical-align:middle;accent-color:#60a5fa}
+.acc-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.od-browser{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface)}
+.od-bar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.od-crumbs{display:flex;flex-wrap:wrap;gap:2px;align-items:center;font-size:13px}
+.od-crumbs button{background:none;border:none;color:#60a5fa;cursor:pointer;padding:2px 4px;font-size:13px;border-radius:4px}
+.od-crumbs button:hover{background:var(--surface2)}
+.od-crumbs .cur{color:var(--text);font-weight:600;padding:2px 4px}
+.od-crumbs .sep{color:var(--muted2)}
+.od-bar .form-row,.od-bar input[type=search]{margin:0}
+.od-bar input[type=search]{width:220px;max-width:100%;padding:6px 10px;font-size:13px;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;color:var(--text)}
+.od-scroll{max-height:380px;overflow:auto}
+.od-tbl th,.od-tbl td{padding:8px 10px}
+.od-tbl .od-c{width:34px;text-align:center}
+.od-tbl input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:#60a5fa;cursor:pointer}
+.od-r,.od-tbl th.od-r{text-align:right;color:var(--muted2)}
+.od-tbl tbody tr:hover td{background:var(--surface2)}
+.od-name{display:flex;align-items:center;gap:8px;white-space:normal;word-break:break-word}
+.od-name button{background:none;border:none;color:var(--text);cursor:pointer;font:inherit;text-align:left;padding:0}
+.od-name.dir button{font-weight:600}
+.od-name svg{flex-shrink:0}
+.od-sel{padding:10px 12px;border-top:1px solid var(--border);font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.od-chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:2px 4px 2px 10px;color:var(--text);max-width:100%}
+.od-chip button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:2px 6px}
+@media (max-width:640px){.od-hide-s{display:none}}
+.form-row input:focus{border-color:#60a5fa}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:8px;border:none;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-primary{background:#1d4ed8;color:#fff}
+.btn-primary:hover{background:#2563eb}
+.btn-danger{background:#991b1b;color:#fff}
+.btn-danger:hover{background:#b91c1c}
+.btn-success{background:#166534;color:#fff}
+.btn-success:hover{background:#15803d}
+.btn-secondary{background:var(--border);color:var(--text)}
+.btn-secondary:hover{background:#374166}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.auth-step{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:12px;display:flex;gap:12px;align-items:flex-start}
+.step-num{background:#1d4ed8;color:#fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.step-content h4{font-size:14px;font-weight:600;margin-bottom:4px}
+.step-content p{font-size:13px;color:var(--muted)}
+.auth-url{background:var(--surface2);border:1px solid #374166;border-radius:6px;padding:10px;font-size:12px;color:#60a5fa;word-break:break-all;margin-top:8px}
+.msg{padding:10px 14px;border-radius:8px;font-size:13px;margin-top:12px}
+.msg.ok{background:var(--badge-ok-bg);color:var(--badge-ok);border:1px solid var(--badge-ok-border)}
+.msg.err{background:var(--badge-err-bg);color:var(--badge-err);border:1px solid var(--badge-err-border)}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sel-actions{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.sel-actions span{font-size:12px;color:var(--muted2)}
+.day-grid{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.day-btn{padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;user-select:none}
+.day-btn.active{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.gday-btn{padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;user-select:none}
+.gday-btn.active{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.form-row textarea{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:13px;font-family:monospace;outline:none;resize:vertical;transition:border-color .2s}
+.form-row textarea:focus{border-color:#60a5fa}
+.form-hint{font-size:12px;color:var(--muted2);margin-top:6px;line-height:1.5}
+.tbl-wrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;color:var(--muted2);font-size:12px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.tbl td{padding:10px;border-bottom:1px solid var(--border);color:var(--text);white-space:nowrap}
+.tbl tr:last-child td{border-bottom:none}
+.modgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}
+.mod{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.mod.ok{border-left:4px solid #4ade80}.mod.err{border-left:4px solid #f87171}.mod.warn{border-left:4px solid #facc15}.mod.run{border-left:4px solid #14B8D4}
+.mod-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mod-title{overflow-wrap:anywhere;font-size:16px;font-weight:700;color:var(--text)}
+.mod dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:13px}
+.mod dt{color:var(--muted2)}.mod dd{margin:0;color:var(--text);font-variant-numeric:tabular-nums}
+.mod-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:auto}
+.pill.run{background:rgba(20,184,212,.15);color:#14B8D4;border:1px solid rgba(20,184,212,.4)}
+.pill.off{background:var(--surface2);color:var(--muted2);border:1px solid var(--border)}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--badge-ok-bg);color:var(--badge-ok);border:1px solid var(--badge-ok-border)}
+.pill.err{background:var(--badge-err-bg);color:var(--badge-err);border:1px solid var(--badge-err-border)}
+.pill.warn{background:#2a2a0f;color:#facc15;border:1px solid #854d0e}
+body.light .pill.warn{background:#fef9c3;color:#a16207;border-color:#fde047}
+.cred-ok{color:#4ade80}.cred-miss{color:#f87171}
+.codebox{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-family:monospace;font-size:12px;color:var(--muted);word-break:break-all;margin-top:6px;user-select:all}
+.theme-toggle{background:none;border:1px solid var(--border);border-radius:8px;color:var(--muted);padding:6px 12px;cursor:pointer;font-size:14px;transition:all .2s}
+.theme-toggle:hover{color:var(--text);border-color:var(--muted)}
+footer{text-align:center;padding:16px 24px;font-size:11px;color:var(--muted2);border-top:1px solid var(--border);margin-top:32px}
+.live-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;display:inline-block;margin-right:6px;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+.form-row select{width:100%;background:var(--input-bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-size:14px;outline:none}
+.imap-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.imap-card{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.imap-card.ok{border-left:4px solid #4ade80}.imap-card.err{border-left:4px solid #f87171}.imap-card.warn{border-left:4px solid #facc15}
+.imap-card .mod-title{word-break:break-all}
+.imap-card dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:13px}
+.imap-card dt{color:var(--muted2)}.imap-card dd{margin:0;color:var(--text);word-break:break-word}
+.imap-card .mod-actions .btn,.imap-steps .btn{padding:6px 12px;font-size:13px}
+.imap-steps{display:flex;gap:10px;flex-wrap:wrap}
+.imap-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0 16px}
+.imap-kid{font-family:monospace;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+.imap-fl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:6px;margin-top:6px;max-height:320px;overflow:auto}
+.imap-fl label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;word-break:break-word}
+.imap-fl input{width:16px;height:16px;accent-color:#60a5fa;flex-shrink:0}
+@media (max-width:640px){header{flex-wrap:wrap;gap:10px;padding:12px 16px}nav{overflow-x:auto;padding:0 8px}nav button{white-space:nowrap;padding:12px 12px}main{padding:16px}}
+.imap-cmd textarea{width:100%;height:120px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-family:monospace;font-size:11px;padding:8px}
+.src-head{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:16px}.src-head h2{font-size:22px}
+.optrow{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--border);border-radius:10px;margin-bottom:10px;cursor:pointer}.optrow:has(input:checked){border-color:#60a5fa}.optrow input{width:auto;margin-top:4px;accent-color:#60a5fa}.optrow b,.optrow small{display:block}.optrow b{font-size:14px;font-weight:600;color:var(--text)}.optrow small{font-size:12px;color:var(--muted);margin-top:2px}
+.mod-head{flex-wrap:wrap}.mod-head>.mod-title{flex:0 1 auto;min-width:min(100%,12em)}
+.nas-box{display:grid;grid-template-columns:240px minmax(0,1fr);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.nas-tree{border-right:1px solid var(--border);padding:8px 0;max-height:520px;overflow:auto;background:var(--surface2)}
+.nas-tree button{display:flex;gap:6px;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;font-size:13px;padding:6px 10px;cursor:pointer;overflow-wrap:anywhere}.nas-tree button.cur{background:var(--border);font-weight:600}.nas-tree button:hover{background:var(--border)}
+.nas-tree .tw{flex:0 0 12px;color:var(--muted)}
+.nas-list{max-height:520px;overflow:auto}.nas-path{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--border);padding:9px 14px;font-size:13px;z-index:1}.nas-path button{background:none;border:0;color:#60a5fa;font:inherit;cursor:pointer;padding:2px}
+.nas-row{display:grid;grid-template-columns:22px minmax(0,1fr) 84px 92px;gap:10px;align-items:start;padding:9px 14px;border-bottom:1px solid var(--border);font-size:14px}.nas-row:last-child{border-bottom:0}
+.nas-row input{width:16px;height:16px;margin-top:2px;accent-color:#60a5fa}.nas-row .nm{background:none;border:0;color:var(--text);font:inherit;text-align:left;padding:0;cursor:pointer;overflow-wrap:anywhere}.nas-row .nm:hover{color:#60a5fa}
+.nas-row .num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}.nas-row small{display:block;font-size:12px;color:var(--muted);margin-top:2px}.nas-row small.good{color:var(--badge-ok)}.nas-row small.err{color:var(--badge-err)}
+.nas-bar{height:10px;border-radius:5px;background:var(--surface2);border:1px solid var(--border);overflow:hidden}.nas-bar div{height:100%;width:0;background:#1d4ed8;transition:width .2s}.nas-bar div.full{background:#dc2626}
+.cc-row{display:grid;grid-template-columns:max-content minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--border);font-size:14px}.cc-row small{display:block;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.cc-row select{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;max-width:100%}.lock{margin-top:6px;font-size:13px}.lock summary{cursor:pointer;color:var(--badge-err)}.lock ul{margin:6px 0 0;padding-left:18px;max-height:220px;overflow:auto;color:var(--muted);overflow-wrap:anywhere}
+.cc-row small.err{color:var(--badge-err)}
+@media(max-width:640px){.cc-row{grid-template-columns:minmax(0,1fr)}.cc-row .pill{justify-self:start}.nas-box{grid-template-columns:minmax(0,1fr)}.nas-tree{display:none}.nas-row{grid-template-columns:22px minmax(0,1fr) 76px}.nas-row .dt{display:none}}
+.self-note{font-size:13px;line-height:1.5;color:var(--muted);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:10px}
+.self-h{font-size:14px;font-weight:600;color:var(--text);margin:20px 0 8px}
+.steps .form-row{margin:0}.steps{margin:0 0 16px;padding-left:22px;font-size:14px;line-height:1.6;display:grid;gap:14px}
+.src-types{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.src-type{text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font:inherit;cursor:pointer}.src-type:hover{border-color:#60a5fa}.src-type b,.src-type small{display:block}.src-type small{color:var(--muted);margin-top:2px;font-size:13px}
+.ov-row{display:grid;grid-template-columns:170px minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:center;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);color:var(--text);font:inherit;font-size:14px;padding:13px 20px;cursor:pointer}.ov-row:last-child{border-bottom:0}.ov-row:hover{background:var(--surface2)}
+.ov-item{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);padding-right:20px}.ov-item .ov-row{border-bottom:0;flex:1;min-width:0}.ov-item .btn{padding:8px 16px;font-size:13px;white-space:nowrap}
+.ov-row .pill{justify-self:start}.ov-row small{display:block;color:var(--muted);font-size:12px}.ov-row .ov-hint{color:var(--badge-err)}.ov-name{overflow-wrap:anywhere}
+.backlink{background:none;border:0;color:#60a5fa;font:inherit;font-size:14px;cursor:pointer;padding:4px 0;margin-bottom:12px}
+button:focus-visible,a:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
+@media(max-width:640px){.ov-item{flex-wrap:wrap;padding:0 16px 14px 0}.ov-item .btn{margin-left:16px}.ov-row{grid-template-columns:minmax(0,1fr);gap:6px;padding:14px 16px}}
+</style>
+</head>
+<body>
+<header>
+  <div style="display:flex;align-items:center;gap:16px">
+    <!-- Seelinger.IT Logo: S-Icon + Text -->
+    <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="34" height="34">
+        <ellipse cx="50" cy="50" rx="38" ry="15" transform="rotate(-26 50 50)" fill="none" stroke="#FFFFFF" stroke-width="3.5" opacity="0.4"/>
+        <path d="M68 34 C68 24 60 18 50 18 C40 18 32 24 32 33 C32 42 40 46 50 49 C60 52 68 56 68 66 C68 76 60 82 50 82 C40 82 32 76 32 66" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="80" cy="34" r="6" fill="#14B8D4"/>
+      </svg>
+      <span style="font-size:18px;font-weight:700;color:#fff;letter-spacing:-0.3px">Seelinger<span style="color:#14B8D4">.IT</span></span>
+    </div>
+    <div style="width:1px;height:28px;background:var(--border);flex-shrink:0"></div>
+    <!-- BackupsToNAS Icon + Text -->
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32" style="flex-shrink:0">
+        <rect x="6" y="10" width="52" height="19" rx="4" fill="#14B8D4"/>
+        <rect x="6" y="35" width="52" height="19" rx="4" fill="#0078D4"/>
+        <circle cx="16" cy="19.5" r="3" fill="#fff"/><circle cx="16" cy="44.5" r="3" fill="#fff"/>
+        <rect x="26" y="17.5" width="24" height="4" rx="2" fill="#fff" opacity="0.7"/><rect x="26" y="42.5" width="24" height="4" rx="2" fill="#fff" opacity="0.7"/>
+      </svg>
+      <span style="font-size:16px;font-weight:600;color:var(--text)">BackupsToNAS</span>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="live-indicator" hidden><span class="live-dot"></span><span style="font-size:12px;color:#4ade80;font-weight:600">Backup läuft</span></span>
+    <button class="theme-toggle" id="theme-btn" onclick="toggleTheme()">☀</button>
+    <button class="theme-toggle" id="logout-btn" onclick="logout()">Abmelden</button>
+    <span id="conn-badge" class="badge checking" title="Zusammenfassung der letzten Verbindungsproben aller Cloud-Konten">Konten: prüfe...</span>
+  </div>
+</header>
+<nav>
+  <button class="active" data-tab="dashboard" onclick="showTab('dashboard')">Übersicht</button>
+  <button data-tab="sources" onclick="showTab('sources')">Sicherungen</button>
+  <button data-tab="restore" onclick="showTab('restore')">Wiederherstellen</button>
+  <button data-tab="settings" onclick="showTab('settings')">Einstellungen</button>
+</nav>
+<main>
+
+<!-- DASHBOARD -->
+<div id="tab-dashboard" class="tab active">
+  <div class="section" id="dash-summary" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px">
+    <span id="dash-summary-pill" class="pill">Lade...</span>
+    <span id="dash-summary-text" style="font-size:13px;color:var(--muted)"></span>
+    <span style="flex:1"></span>
+    <button class="btn btn-secondary" onclick="loadDashboard()" style="padding:6px 14px;font-size:13px">↻ Aktualisieren</button>
+  </div>
+  <div class="section" style="padding:6px 0"><div id="ov-rows"><div style="color:var(--muted2);padding:14px 20px">Lade...</div></div></div>
+  <div class="section">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <h3 style="margin:0">Protokoll</h3>
+      <select id="dash-logsel" onchange="renderDashLog()" style="max-width:220px"><option value="onedrive">Cloud-Sicherung (alle Konten)</option><option value="git">Git-Sicherung</option></select>
+      <span style="flex:1"></span>
+      <button class="btn btn-secondary" onclick="clearLog()" id="btn-clearlog" style="padding:6px 14px;font-size:13px">🗑 Log leeren</button>
+    </div>
+    <div id="log-box" class="log-box">Lade...</div>
+  </div>
+</div>
+
+<!-- SICHERUNGEN -->
+<div id="tab-sources" class="tab">
+  <div class="src-head">
+    <div><h2>Sicherungen</h2><div class="form-hint" style="margin:0">Alles, was auf die NAS gesichert wird.</div></div>
+    <button class="btn btn-primary" id="src-add-btn" onclick="srcToggleAdd()" aria-expanded="false" aria-controls="src-add">+ Hinzufügen</button>
+  </div>
+  <div class="section" id="src-add" hidden>
+    <h3>Was möchtest du sichern?</h3>
+    <div class="src-types" id="src-types"></div>
+  </div>
+  <div id="run-msg"></div>
+  <div id="dash-modules" class="modgrid"><div style="color:var(--muted2)">Lade...</div></div>
+</div>
+
+<!-- GIT-SICHERUNG -->
+<div id="tab-git" class="tab">
+  <button class="backlink" onclick="showTab('sources')">← Sicherungen</button>
+  <div class="cards">
+    <div class="card" id="git-card-status">
+      <div class="label">Status</div>
+      <div class="value" id="git-status">—</div>
+      <div class="sub" id="git-status-sub"></div>
+    </div>
+    <div class="card">
+      <div class="label">Letzter Lauf</div>
+      <div class="sub" id="git-lastrun-date" style="font-size:12px;margin-bottom:2px"></div>
+      <div class="value" id="git-lastrun" style="font-size:28px">—</div>
+      <div class="sub" id="git-duration"></div>
+    </div>
+    <div class="card">
+      <div class="label">Nächster Lauf</div>
+      <div class="value" id="git-nextrun">—</div>
+      <div class="sub" id="git-schedule"></div>
+    </div>
+    <div class="card">
+      <div class="label">Zugangsdaten</div>
+      <div class="value" id="git-creds" style="font-size:14px;line-height:1.7">—</div>
+      <div class="sub" id="git-target" style="word-break:break-all"></div>
+    </div>
+  </div>
+
+  <div id="git-empty" class="section" hidden>
+    <h3>Noch nicht eingerichtet</h3>
+    <div class="form-hint" style="font-size:13px">Trage unten bei „Einstellungen“ mindestens ein Repository (GitHub-Mirror) oder einen Quell-Pfad (Arbeitsverzeichnis) ein und speichere. Danach legt der Zeitplan los, oder starte mit „Jetzt sichern (Git)“.</div>
+  </div>
+
+  <div class="section" id="git-repos-section">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <h3 style="margin:0">Repositories</h3>
+      <button class="btn btn-primary" id="btn-gitadd" onclick="gitToggleAdd()">+ Repository hinzufügen</button>
+    </div>
+    <div id="git-add-form" hidden style="margin-bottom:16px;padding:14px;border:1px solid var(--border);border-radius:10px">
+      <div class="form-row"><label for="ga-url">Adresse des Repositorys</label><input id="ga-url" type="text" placeholder="https://github.com/Konto/Repo" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter')gitAddRepo()"></div>
+      <div class="form-hint" style="margin-bottom:12px">Aus dem Browser kopieren genügt. Ist das Repository privat, erscheint gleich das Feld für den Token.</div>
+      <button class="btn btn-primary" id="ga-go" onclick="gitAddRepo()">Hinzufügen</button>
+      <button class="btn btn-secondary" onclick="gitToggleAdd()">Abbrechen</button>
+    </div>
+    <div id="git-repo-list" class="modgrid" style="margin-bottom:0"><div style="color:var(--muted2)">Lade...</div></div>
+    <div id="git-repo-msg"></div>
+  </div>
+  <div id="git-token-panel"></div>
+  <div class="section" id="git-snap-section" hidden>
+    <h3>Arbeitsverzeichnisse (Snapshot per SSH)</h3>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Quelle</th><th>Status</th><th>Größe</th><th>Letzter Erfolg</th></tr></thead><tbody id="git-snap-rows"><tr><td colspan="4" style="color:var(--muted2)">Lade...</td></tr></tbody></table></div>
+  </div>
+
+  <div style="display:flex;gap:12px;margin:16px 0;flex-wrap:wrap">
+    <button class="btn btn-success" onclick="runGit()" id="btn-rungit">▶ Jetzt sichern (Git)</button>
+    <button class="btn btn-secondary" onclick="loadGit()">↻ Aktualisieren</button>
+  </div>
+  <div id="git-run-msg"></div>
+
+  <div class="section">
+    <h3>Git-Log (letzte Einträge)</h3>
+    <div id="git-log-box" class="log-box">Lade...</div>
+  </div>
+
+  <details class="section" id="git-settings">
+    <summary style="cursor:pointer;font-size:16px;font-weight:700;margin-bottom:12px">Einstellungen Git-Sicherung (Zeitplan, Aufbewahrung, SSH-Snapshot)</summary>
+    <div class="form-row"><label>Uhrzeit (HH:MM)</label><input id="g-time" type="text" placeholder="21:00" style="max-width:120px"></div>
+    <div class="form-row">
+      <label>Wochentage</label>
+      <div class="day-grid">
+        <button class="gday-btn" data-day="1" onclick="this.classList.toggle('active')">Mo</button>
+        <button class="gday-btn" data-day="2" onclick="this.classList.toggle('active')">Di</button>
+        <button class="gday-btn" data-day="3" onclick="this.classList.toggle('active')">Mi</button>
+        <button class="gday-btn" data-day="4" onclick="this.classList.toggle('active')">Do</button>
+        <button class="gday-btn" data-day="5" onclick="this.classList.toggle('active')">Fr</button>
+        <button class="gday-btn" data-day="6" onclick="this.classList.toggle('active')">Sa</button>
+        <button class="gday-btn" data-day="7" onclick="this.classList.toggle('active')">So</button>
+      </div>
+    </div>
+    <div class="form-row"><label>Zielverzeichnis auf der QNAP</label><input id="g-target" type="text" placeholder="/share/Backup/repo-backups"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div class="form-row"><label>Tagesstände behalten (Tage)</label><input id="g-ret-days" type="number" min="1" placeholder="14" style="width:140px"></div>
+      <div class="form-row"><label>Monatsstände behalten (Monate)</label><input id="g-ret-months" type="number" min="0" placeholder="12" style="width:140px"></div>
+    </div>
+    <textarea id="g-repos" rows="3" hidden></textarea>
+    <h3 style="margin:24px 0 6px">Optional: Snapshot per SSH</h3>
+    <div class="form-hint" style="margin:0 0 14px">Nur nötig, wenn zusätzlich Arbeitsverzeichnisse (auch nicht committete Dateien) von einem anderen Rechner geholt werden sollen. Leer lassen, wenn nur der GitHub-Mirror gebraucht wird.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-row"><label>Quell-Host (SSH)</label><input id="g-src-host" type="text" placeholder="leer = Snapshot aus"></div>
+      <div class="form-row"><label>Quell-Benutzer (Login auf dem Quell-Host)</label><input id="g-src-user" type="text" placeholder="backup"></div>
+    </div>
+    <div class="form-row">
+      <label>Arbeitsverzeichnisse (eine Zeile je Quelle: name|pfad)</label>
+      <textarea id="g-src-paths" rows="4" placeholder="projekte|projekte"></textarea>
+      <div class="form-hint">Pfad relativ zum rrsync-Wurzelverzeichnis der Quelle. Hier landen auch Dateien, die nie committet wurden.</div>
+    </div>
+    <button class="btn btn-primary" onclick="saveGit()" id="btn-savegit">Speichern</button>
+    <div id="git-cfg-msg"></div>
+  </details>
+
+  <div class="section" id="git-ssh-section">
+    <h3>Zugangsdaten</h3>
+    <div class="form-hint" style="font-size:13px">GitHub-Tokens richtest du oben bei jedem Repository über <strong>„Token eintragen“</strong> ein.</div>
+    <div id="git-ssh-help" hidden>
+      <div class="form-hint" style="font-size:13px;margin-top:14px"><strong>SSH-Schlüssel</strong> für den optionalen Snapshot (einmalig erzeugen, auf der NAS):</div>
+      <div class="codebox">docker exec backupstonas ssh-keygen -t ed25519 -f /data/config/id_backup -N ""</div>
+      <div id="git-pubkey-area"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Wiederherstellen (von Hand)</h3>
+    <div class="form-hint" style="font-size:13px">Bis der Restore-Reiter kommt: Auf der NAS oder einem Rechner mit Git eine Arbeitskopie aus einem Tagesstand erzeugen (Repo, Datum und Zielordner einsetzen):</div>
+    <div class="codebox" id="restore-cmd1">…</div>
+    <div class="form-hint" style="font-size:13px;margin-top:10px">Oder aus dem Mirror (immer der neueste Stand):</div>
+    <div class="codebox" id="restore-cmd2">…</div>
+    <div class="form-hint" style="margin-top:8px">Danach mit <span style="font-family:monospace">git remote set-url origin https://github.com/&lt;Konto&gt;/&lt;Repo&gt;.git</span> wieder mit GitHub verbinden.</div>
+  </div>
+</div>
+
+<!-- WIEDERHERSTELLEN -->
+<div id="tab-restore" class="tab">
+  <div class="section">
+    <h3>Was wiederherstellen?</h3>
+    <div class="form-row" style="margin-bottom:0"><label>Quelle</label><select id="rs-source" onchange="rsSource()" style="min-width:240px"><option value="onedrive">Cloud-Konten (OneDrive, Google Drive)</option><option value="nas">Ordner der NAS (aus der Cloud)</option><option value="git">Git (GitHub-Repos)</option></select></div>
+  </div>
+  <div id="rs-od-wrap">
+  <div class="section">
+    <h3 id="od-title">Cloud-Sicherung wiederherstellen</h3>
+    <div class="form-hint" id="od-intro" style="font-size:13px;margin:0 0 14px">Standard: Die Daten gehen dorthin zurück, woher sie gesichert wurden (ins Cloud-Konto), vorhandene Dateien bleiben unverändert. Datumsstände gibt es ab dem ersten Sicherungslauf des Kontos.</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div class="form-row"><label id="od-lbl" for="od-acct">1. Konto (E-Mail)</label><select id="od-acct" onchange="odAcctChange()" style="min-width:260px"></select></div>
+      <div class="form-row"><label>2. Datum</label><select id="od-date" onchange="odDateChange()" style="min-width:240px"></select></div>
+    </div>
+    <div class="form-row"><label>3. Was wiederherstellen? (Ordner öffnen, Ordner oder Dateien anhaken)</label>
+      <div class="od-browser">
+        <div class="od-bar"><div id="od-crumbs" class="od-crumbs"></div><input id="od-filter" type="search" placeholder="In diesem Ordner filtern…" oninput="odRenderList()" autocomplete="off"></div>
+        <div class="od-scroll"><table class="tbl od-tbl"><thead><tr><th class="od-c"><input type="checkbox" id="od-all" title="Alles in diesem Ordner" onchange="odToggleAll(this.checked)"></th><th>Name</th><th class="od-r">Größe</th><th class="od-r od-hide-s">Geändert</th></tr></thead><tbody id="od-rows"><tr><td colspan="4" style="color:var(--muted2)">Zuerst Konto und Datum wählen.</td></tr></tbody></table></div>
+        <div id="od-sel" class="od-sel"><span>Noch nichts ausgewählt.</span></div>
+      </div>
+    </div>
+    <div class="form-row" id="od-nas-ziel" hidden><label>4. Ziel</label><div style="font-size:14px">Neuer Ordner auf der NAS: <code>\\NAS\Backup\Wiederherstellung\&lt;Datum&gt;</code>. Die Originale bleiben unberührt.</div></div>
+    <div class="form-row" id="od-ziel"><label>4. Ziel</label>
+      <label style="display:block;font-weight:400"><input type="radio" name="od-mode" value="skip" checked> Zurück ins Konto, an den Originalort (nur fehlende Dateien, nichts wird überschrieben)</label>
+      <label style="display:block;font-weight:400"><input type="radio" name="od-mode" value="overwrite"> Zurück ins Konto, abweichende Dateien durch den Sicherungsstand ersetzen</label>
+      <label style="display:block;font-weight:400"><input type="radio" name="od-mode" value="sub"> Alternativ: in den Ordner „Wiederhergestellt/&lt;Datum&gt;“ im Konto (Originale bleiben)</label>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="od-btn-preview" onclick="odPreview()">Vorschau</button>
+      <button class="btn btn-danger" id="od-btn-run" onclick="odRun()" disabled>Wiederherstellen</button>
+    </div>
+    <div id="od-msg"></div>
+    <div class="tbl-wrap" style="margin-top:14px"><table class="tbl"><thead><tr><th>Eintrag</th><th>Ergebnis</th></tr></thead><tbody id="od-result"></tbody></table></div>
+    <div class="codebox" id="od-log" style="white-space:pre-wrap;max-height:220px;overflow:auto;user-select:text;display:none"></div>
+  </div>
+  </div>
+  <div id="rs-git-wrap" style="display:none">
+  <div class="section">
+    <h3>Git wiederherstellen</h3>
+    <div class="form-hint" style="font-size:13px;margin:0 0 14px">Es wird nie etwas überschrieben: Ist GitHub weiter oder anders als der Sicherungsstand, entsteht stattdessen ein Branch <span style="font-family:monospace">restore/&lt;Branch&gt;-&lt;Datum&gt;</span> (bei Tags <span style="font-family:monospace">restore-&lt;Tag&gt;-&lt;Datum&gt;</span>).</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div class="form-row"><label>1. Repository</label><select id="rs-repo" onchange="rsRepoChange()" style="min-width:220px"></select></div>
+      <div class="form-row"><label>2. Datum</label><select id="rs-date" onchange="rsDateChange()" style="min-width:240px"></select></div>
+    </div>
+    <div class="form-row"><label>3. Was wiederherstellen? (Branches und Tags anhaken)</label>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Art</th><th>Name</th><th>Stand</th><th>Letzter Commit</th></tr></thead><tbody id="rs-refs"><tr><td colspan="5" style="color:var(--muted2)">Zuerst Repository und Datum wählen.</td></tr></tbody></table></div>
+    </div>
+    <div class="form-row"><label>4. Ziel</label>
+      <label style="display:block;font-weight:400"><input type="radio" name="rs-mode" value="github" checked> Zurück zu GitHub (ohne Force, angehakte Einträge)</label>
+      <label style="display:block;font-weight:400"><input type="radio" name="rs-mode" value="nas"> Arbeitskopie auf der NAS (komplettes Repo, ändert GitHub nicht)</label>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="rs-btn-preview" onclick="rsPreview()">Vorschau</button>
+      <button class="btn btn-danger" id="rs-btn-run" onclick="rsRun()" disabled>Wiederherstellen</button>
+    </div>
+    <div id="rs-msg"></div>
+    <div class="tbl-wrap" style="margin-top:14px"><table class="tbl"><thead><tr><th>Eintrag</th><th>Ergebnis</th></tr></thead><tbody id="rs-result"></tbody></table></div>
+    <div class="codebox" id="rs-log" style="white-space:pre-wrap;max-height:220px;overflow:auto;user-select:text;display:none"></div>
+  </div>
+  </div>
+</div>
+
+<!-- ORDNER -->
+<!-- E-MAIL (IMAP) -->
+<div id="tab-imap" class="tab">
+  <button class="backlink" onclick="showTab('sources')">← Sicherungen</button>
+  <div class="msg err" id="imap-locked" hidden>Der Passwort-Vault ist gesperrt. Bitte ab- und wieder anmelden.</div>
+  <div class="section">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+      <h3 style="margin:0">IMAP-Postfächer</h3>
+      <span style="flex:1"></span>
+      <button class="btn btn-success" id="imap-runall" onclick="imapRun()" style="padding:6px 14px;font-size:13px">▶ Alle jetzt sichern</button>
+      <button class="btn btn-primary" onclick="imapEdit(0)" style="padding:6px 14px;font-size:13px">+ Postfach hinzufügen</button>
+    </div>
+    <div class="form-hint" style="font-size:13px;margin:0 0 14px">Holt neue Mails nur lesend als .eml-Dateien auf die NAS (am Server wird nichts gelöscht oder als gelesen markiert). Läuft automatisch mit dem Zeitplan der Cloud-Sicherung (<span id="imap-sched">…</span>).</div>
+    <div id="imap-list" class="imap-list"><div style="color:var(--muted2)">Lade...</div></div>
+    <div id="imap-msg"></div>
+  </div>
+
+  <div class="section" id="imap-form" hidden>
+    <h3 id="imap-form-title">Postfach hinzufügen</h3>
+    <div class="imap-form-grid">
+      <div class="form-row"><label for="imap-address">E-Mail-Adresse</label><input id="imap-address" type="email" autocomplete="off" placeholder="z. B. info@kunde.de"></div>
+      <div class="form-row"><label for="imap-password" id="imap-password-l">Passwort</label><input id="imap-password" type="password" autocomplete="new-password"></div>
+    </div>
+    <div class="form-hint" id="imap-hint" hidden style="font-size:13px;color:var(--text);margin:-6px 0 14px"></div>
+    <details id="imap-more" style="margin-bottom:16px"><summary style="cursor:pointer;font-size:14px;color:var(--muted);margin-bottom:12px">Erweitert</summary>
+      <div class="imap-form-grid">
+        <div class="form-row"><label for="imap-host">IMAP-Server (leer = automatisch suchen)</label><input id="imap-host" type="text" autocomplete="off" placeholder="z. B. imap.kunde.de"></div>
+        <div class="form-row"><label for="imap-security">Verschlüsselung</label><select id="imap-security" onchange="imapPortHint()"><option value="ssl">SSL/TLS (Port 993, empfohlen)</option><option value="starttls">STARTTLS (Port 143)</option></select></div>
+        <div class="form-row"><label for="imap-port">Port</label><input id="imap-port" type="number" min="1" max="65535" placeholder="993"></div>
+        <div class="form-row"><label for="imap-user">Anmeldename (leer = E-Mail-Adresse)</label><input id="imap-user" type="text" autocomplete="off" placeholder="leer lassen, wenn gleich der Adresse"></div>
+        <div class="form-row"><label for="imap-target">Ziel auf der NAS (leer = Standard)</label><input id="imap-target" type="text" autocomplete="off" placeholder="/share/Backup/IMAP/&lt;Adresse&gt;"></div>
+      </div>
+      <div class="form-row"><label><input id="imap-enabled" type="checkbox" checked> Aktiv (im Zeitplan sichern)</label></div>
+      <div class="form-row">
+        <label>Ordner</label>
+        <div id="imap-folders" class="form-hint" style="font-size:13px">Alle Ordner. Einzelne Ordner lassen sich nach dem ersten Speichern wählen.</div>
+      </div>
+    </details>
+    <div class="form-hint" style="margin:0 0 14px">Den Server findet BackupsToNAS selbst. Das Passwort wird sofort verschlüsselt abgelegt und nie wieder angezeigt.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="imap-save" onclick="imapSave()">Speichern</button>
+      <button class="btn btn-secondary" onclick="imapCloseForm()">Abbrechen</button>
+    </div>
+    <div id="imap-form-msg"></div>
+  </div>
+
+  <div class="section">
+    <h3>Protokoll (IMAP)</h3>
+    <div id="imap-log" class="log-box">Lade...</div>
+  </div>
+</div>
+
+<!-- CLOUD-KONTEN -->
+<div id="tab-accounts" class="tab">
+  <button class="backlink" onclick="showTab('sources')">← Sicherungen</button>
+  <div class="section">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+      <h3 style="margin:0">Cloud-Konten</h3>
+      <span style="flex:1"></span>
+      <button class="btn btn-secondary" id="acc-btn-testall" onclick="accTestAll()" style="padding:6px 14px;font-size:13px">Alle prüfen</button>
+      <button class="btn btn-primary" onclick="showTab('sources');srcToggleAdd(true)" style="padding:6px 14px;font-size:13px">+ Konto hinzufügen</button>
+    </div>
+    <div class="form-hint" style="font-size:13px;margin:0 0 14px">Jedes Konto wird einzeln gesichert und kann einzeln wiederhergestellt werden. Der Zeitplan gilt für alle Konten (Einstellungen).</div>
+    <div id="acc-list" class="acc-list"><div style="color:var(--muted2)">Lade...</div></div>
+    <div id="acc-msg"></div>
+  </div>
+  <div id="acc-panel"></div>
+</div>
+
+<!-- BACKUPSTONAS SELBST -->
+<div id="tab-self" class="tab">
+  <button class="backlink" onclick="showTab('sources')">← Sicherungen</button>
+  <div class="section">
+    <h3>BackupsToNAS selbst</h3>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 8px">Hier wird das Werkzeug gesichert, nicht deine Daten: eingerichtete Konten, Zugänge, Zeitplan und Einstellungen. Fällt die NAS aus, spielst du einen Stand auf einem neuen System ein und musst nichts neu einrichten.</p>
+    <div class="form-hint" style="margin:0">Verschlüsselt, weil alle Zugänge darin stecken. Passwörter und Tokens zeigt diese Seite nie an, nur ob sie enthalten sind.</div>
+  </div>
+  <div class="section">
+    <div class="form-row" style="margin-bottom:0"><label for="self-sel">Stand</label><select id="self-sel" onchange="selfShow()" style="max-width:320px"></select></div>
+    <div id="self-body" role="status" style="margin-top:18px"></div>
+  </div>
+  <div class="section">
+    <h3>Im Notfall</h3>
+    <p style="font-size:14px;line-height:1.6;margin:0">Du brauchst zwei Dinge: den Ordner <code>/share/Backup/BackupsToNAS-Archiv</code> und dein Master-Passwort. Der Ordner liegt auf dieser NAS und, sobald „Ordner der NAS“ kopiert werden, auch im Ordner „Notfall“ in deinem Cloud-Speicher.</p>
+    <p style="margin:14px 0 0"><a class="btn btn-secondary" href="/static/notfall.html" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">Notfallblatt öffnen und drucken</a></p>
+  </div>
+</div>
+
+<!-- ORDNER DER NAS -->
+<div id="tab-nas" class="tab">
+  <button class="backlink" onclick="showTab('sources')">← Sicherungen</button>
+  <div class="section" id="nas-off" hidden></div>
+  <div id="nas-on" hidden>
+    <div class="section" id="cc-box" hidden>
+      <h3>Kopie außer Haus</h3>
+      <div id="cc-line" style="font-size:14px;line-height:1.6;margin:0 0 10px" role="status"></div>
+      <div id="cc-prog" hidden><div class="nas-bar"><div id="cc-fill"></div></div><div class="form-hint" id="cc-ptext" style="margin:6px 0 12px"></div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-success" id="cc-start" onclick="ccDo('start')">▶ Jetzt starten</button><button class="btn btn-secondary" id="cc-pause" onclick="ccDo('pause')">Anhalten</button></div>
+      <div id="cc-msg"></div>
+      <div id="cc-shares" style="margin-top:16px"></div>
+      <details style="margin-top:14px"><summary style="cursor:pointer;font-size:14px">Uhrzeit und Geschwindigkeit</summary>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+          <div class="form-row"><label for="cc-time">Start täglich um</label><input type="time" id="cc-time" style="width:130px"></div>
+          <div class="form-row"><label for="cc-nf">Nacht von</label><input type="time" id="cc-nf" style="width:130px"></div>
+          <div class="form-row"><label for="cc-nt">bis</label><input type="time" id="cc-nt" style="width:130px"></div>
+          <div class="form-row"><label for="cc-nm">Nachts höchstens (Mbit/s)</label><input type="number" min="0" max="10000" id="cc-nm" style="width:170px"></div>
+          <div class="form-row"><label for="cc-dm">Tagsüber höchstens (Mbit/s)</label><input type="number" min="0" max="10000" id="cc-dm" style="width:170px"></div>
+        </div>
+        <div class="form-hint" style="margin:0 0 12px">0 = volle Leitung. Dauert ein Lauf länger als die Nacht, geht er tagsüber gedrosselt weiter.</div>
+        <button class="btn btn-primary" onclick="ccSettings()">Speichern</button>
+      </details>
+    </div>
+    <div class="section">
+      <h3>Ordner der NAS</h3>
+      <p style="font-size:14px;line-height:1.6;margin:0 0 14px">Hake an, was zusätzlich außer Haus liegen soll. Ein Häkchen gilt für alles darin, auch für künftige Ordner. Unterordner lassen sich einzeln abwählen.</p>
+      <div id="nas-suggest"></div>
+      <div class="nas-box">
+        <div class="nas-tree" id="nas-tree" role="tree" aria-label="Freigaben"></div>
+        <div class="nas-list">
+          <div class="nas-path" id="nas-path"></div>
+          <div id="nas-rows"></div>
+        </div>
+      </div>
+      <div class="form-hint" id="nas-scan" style="margin:10px 0 0"></div>
+    </div>
+    <div class="section nas-sum">
+      <div class="form-row"><label for="nas-dest">Ziel</label><select id="nas-dest" onchange="nasBar()" style="max-width:360px"></select></div>
+      <div id="nas-text" style="font-size:14px;margin-bottom:8px" role="status"></div>
+      <div class="nas-bar"><div id="nas-fill"></div></div>
+      <div id="nas-warn"></div>
+      <div id="nas-chosen" class="form-hint" style="margin:10px 0 14px"></div>
+      <button class="btn btn-primary" id="nas-save" onclick="nasSave()">Auswahl speichern</button>
+      <div class="form-hint" style="margin-top:10px">Kopiert wird täglich, verschlüsselt und nur mit Leserechten. Die Originale werden nie verändert. Aufbewahrt werden 14 Tage, 8 Wochen und 12 Monate.</div>
+      <div id="nas-msg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ANDERE SICHERUNGEN -->
+<div id="tab-watch" class="tab">
+  <button class="backlink" onclick="showTab('dashboard')">← Übersicht</button>
+  <div class="section">
+    <h3>Andere Sicherungen</h3>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 14px">Diese Sicherungen schreiben andere Programme auf die NAS. Hier siehst du nur, wie alt die neueste ist. Gesteuert werden sie dort, wo sie eingerichtet sind.</p>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Status</th><th>Sicherung</th><th>Neueste</th><th>Überwachen</th></tr></thead><tbody id="watch-rows"><tr><td colspan="4">Lade …</td></tr></tbody></table></div>
+    <div id="watch-msg"></div>
+  </div>
+  <div class="section" id="watch-shares" hidden></div>
+  <div class="section">
+    <h3>Handy überwachen</h3>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 14px">Ein Handy lädt selbst hoch, zum Beispiel Fotos über die Immich-App und Dateien über die Nextcloud-App. Hier trägst du ein, in welchem Ordner der NAS das ankommt. Bleibt es dort zu lange still, wird die Zeile rot und es kommt eine Mail.</p>
+    <div id="fw-list"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div class="form-row"><label for="fw-title">Bezeichnung</label><input id="fw-title" type="text" maxlength="40" placeholder="Handy Fotos"></div>
+      <div class="form-row" style="flex:1;min-width:220px"><label for="fw-rel">Ordner auf der NAS</label><input id="fw-rel" type="text" placeholder="Multimedia/Immich/upload" autocomplete="off"></div>
+      <div class="form-row"><label for="fw-days">Warnen nach (Tagen)</label><input id="fw-days" type="number" min="1" max="90" value="7" style="width:130px"></div>
+    </div>
+    <button class="btn btn-primary" onclick="fwAdd()">Hinzufügen</button>
+    <div id="fw-msg"></div>
+  </div>
+</div>
+
+<!-- EINSTELLUNGEN -->
+<div id="tab-settings" class="tab">
+  <div class="section">
+    <h3>Zeitplan (gilt für alle Cloud-Konten)</h3>
+    <div class="form-row"><label>Backup-Uhrzeit (HH:MM)</label><input id="cfg-time" type="text" placeholder="02:00" style="max-width:120px"></div>
+    <div class="form-row">
+      <label>Backup-Wochentage</label>
+      <div class="day-grid">
+        <button class="day-btn" data-day="1" onclick="toggleDay(this)">Mo</button>
+        <button class="day-btn" data-day="2" onclick="toggleDay(this)">Di</button>
+        <button class="day-btn" data-day="3" onclick="toggleDay(this)">Mi</button>
+        <button class="day-btn" data-day="4" onclick="toggleDay(this)">Do</button>
+        <button class="day-btn" data-day="5" onclick="toggleDay(this)">Fr</button>
+        <button class="day-btn" data-day="6" onclick="toggleDay(this)">Sa</button>
+        <button class="day-btn" data-day="7" onclick="toggleDay(this)">So</button>
+      </div>
+    </div>
+    <div class="form-row"><label>Max. Log-Größe (MB, 0 = unbegrenzt)</label><input id="cfg-logmax" type="number" placeholder="50" style="max-width:120px"></div>
+    <button class="btn btn-primary" onclick="saveConfig()">Speichern</button>
+    <div id="cfg-msg"></div>
+  </div>
+  <div class="section">
+    <h3>E-Mail-Benachrichtigung</h3>
+    <div class="form-row"><label>Admin-E-Mail (Gesamtreport; Empfänger je Konto unter „Cloud-Konten“)</label><input id="cfg-admin-email" type="email" placeholder="admin@example.de"></div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:12px">
+      <div class="form-row"><label>SMTP-Server</label><input id="cfg-smtp-host" type="text" placeholder="smtp.gmail.com"></div>
+      <div class="form-row"><label>Port</label><input id="cfg-smtp-port" type="number" placeholder="587" style="width:90px"></div>
+    </div>
+    <div class="form-row"><label>SMTP-Benutzername</label><input id="cfg-smtp-user" type="text" placeholder="dein@gmail.com"></div>
+    <div class="form-row"><label>SMTP-Passwort (App-Passwort)</label><input id="cfg-smtp-pass" type="password" autocomplete="new-password" placeholder="••••••••"></div>
+    <div style="font-size:12px;color:#94a3b8;margin:-6px 0 4px 0">App-Passwort erstellen: <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:#60a5fa">Gmail</a> · <a href="https://account.microsoft.com/security" target="_blank" style="color:#60a5fa">Microsoft / Outlook / Live</a></div>
+    <div class="form-row" style="display:flex;align-items:center;gap:10px">
+      <input id="cfg-email-onerror" type="checkbox" style="width:auto;accent-color:#60a5fa">
+      <label for="cfg-email-onerror" style="margin:0;cursor:pointer">Nur bei Fehler benachrichtigen</label>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:4px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="saveConfig()">Speichern</button>
+      <button class="btn btn-secondary" onclick="sendTestMail()" id="btn-testmail">Test-E-Mail senden</button>
+    </div>
+    <div id="testmail-msg"></div>
+  </div>
+
+  <div class="section">
+    <h3>Master-Passwort</h3>
+    <div class="form-hint" style="font-size:13px;margin:0 0 14px">Ein Passwort für alles: Anmeldung, gespeicherte Zugänge und die verschlüsselten Archive. Vorher im Passwort-Manager speichern. Es lässt sich nicht zurücksetzen.</div>
+    <form id="mp-form" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end" onsubmit="saveMaster(event)">
+      <div class="form-row"><label for="mp-old">Bisheriges Master-Passwort</label><input id="mp-old" type="password" autocomplete="current-password" style="min-width:220px"></div>
+      <div class="form-row"><label for="mp-new">Neu (mindestens 16 Zeichen)</label><input id="mp-new" type="password" autocomplete="new-password" style="min-width:220px"></div>
+      <div class="form-row"><label for="mp-new2">Neu wiederholen</label><input id="mp-new2" type="password" autocomplete="new-password" style="min-width:220px"></div>
+      <div class="form-row"><button class="btn btn-primary" id="mp-btn">Ändern</button></div>
+    </form>
+    <div id="mp-msg"></div>
+  </div>
+  <div class="section">
+    <h3>Anbieter für „Verbinden per Klick“</h3>
+    <div class="form-hint" style="font-size:13px;margin:0 0 14px">Je Anbieter einmal einrichten. Danach genügt bei jedem Konto die normale Anmeldung. Das Geheimnis liegt verschlüsselt im Vault.</div>
+    <div class="modgrid" id="app-list" style="margin-bottom:0;align-items:start"><div style="color:var(--muted2)">Lade...</div></div>
+  </div>
+  <div class="form-hint">Hilfe und Notfall: <a href="/static/anleitung.html" target="_blank" rel="noopener" style="color:#60a5fa">Anleitung öffnen</a> · <a href="/static/notfall.html" target="_blank" rel="noopener" style="color:#60a5fa">Notfallblatt</a></div>
+</div>
+
+</main>
+<footer>BackupsToNAS &nbsp;·&nbsp; v3.0.1 &nbsp;·&nbsp; Seelinger<span style="color:#14B8D4">.IT</span></footer>
+<script>
+let cfgData = {};
+// abgelaufene Sitzung: zur Anmeldung statt Fehlermeldungen
+const rawFetch = window.fetch.bind(window);
+window.fetch = async (...a) => { const r = await rawFetch(...a); if (r.status === 401 && !String(a[0]).startsWith('/api/auth/')) { location.replace('/login'); return new Promise(() => {}); } return r; };
+
+function toggleTheme() {
+  const light = document.body.classList.toggle('light');
+  localStorage.setItem('theme', light ? 'light' : 'dark');
+  document.getElementById('theme-btn').textContent = light ? '🌙' : '☀';
+}
+(function(){
+  const t = localStorage.getItem('theme');
+  if (t === 'light') { document.body.classList.add('light'); }
+  document.getElementById('theme-btn').textContent = t === 'light' ? '🌙' : '☀';
+})();
+
+function toggleDay(btn) { btn.classList.toggle('active'); }
+
+function getSelectedDays() {
+  return [...document.querySelectorAll('.day-btn.active')].map(b => b.dataset.day).join(' ');
+}
+
+function setSelectedDays(val) {
+  const days = new Set((val || '1 2 3 4 5 6 7').split(/\s+/).filter(Boolean));
+  document.querySelectorAll('.day-btn').forEach(b => {
+    b.classList.toggle('active', days.has(b.dataset.day));
+  });
+}
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  const nav = ['git', 'imap', 'accounts', 'self', 'nas'].includes(name) ? 'sources' : name === 'watch' ? 'dashboard' : name;
+  document.querySelector('nav button[data-tab="' + nav + '"]').classList.add('active');
+  window.scrollTo(0, 0);
+  if (name === 'dashboard' || name === 'sources') loadDashboard(true);
+  if (name === 'git') { loadGit(); if (!gitFormLoaded) loadGitConfig(); }
+  if (name === 'restore') { rsSource(); }
+  if (name === 'accounts') loadAccounts();
+  if (name === 'imap') loadImap();
+  if (name === 'self') loadSelf();
+  if (name === 'nas') { loadNas(); loadCopy(); } else { clearTimeout(nasTimer); clearTimeout(ccTimer); }
+  if (name === 'watch') loadWatch();
+  if (name === 'settings') { loadConfig(); loadApps(); }
+}
+
+let dashOd = null, dashGit = null, dashImap = null, dashSelf = null, dashNas = null, dashCopy = null, dashWatch = null;
+const dashStarting = {};
+// Start wurde ausgeloest, der Prozess ist evtl. noch nicht sichtbar: bis 20 s oder bis sich "letzter Lauf" aendert als laufend zeigen
+function startingNow(id, d) {
+  const s = dashStarting[id];
+  if (!s) return false;
+  if (Date.now() - s.t > 20000 || ((d && d.last_run) || '') !== s.last) { delete dashStarting[id]; return false; }
+  return true;
+}
+function fmtRun(lr, dur) {
+  const m = (lr || '').match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/);
+  if (!m) return 'noch nie';
+  return m[1] + ' ' + m[2] + ' Uhr' + (dur ? ' (' + dur + ' s)' : '');
+}
+const TYPE_LABEL = {onedrive:'OneDrive (privat)', 'onedrive-business':'OneDrive for Business', drive:'Google Drive', sftp:'Online-Speicher (SFTP)', s3:'Online-Speicher (S3)', jotta:'Online-Speicher (Jottacloud)'};
+const isStorage = a => a && ['sftp', 's3', 'jotta'].includes(a.type);
+// Modul-Definitionen: je Cloud-Konto eine Karte, dazu die Git-Sicherung.
+function dashModules() {
+  const mods = [];
+  const od = dashOd || {};
+  const next = od.next_run || '—';
+  const sched = od.backup_time ? (od.day_label || 'täglich') + ' ' + od.backup_time + ' Uhr' : '—';
+  const anyRun = !!od.running;
+  (od.accounts_info || []).forEach(a => {
+    const id = 'acct:' + a.idx;
+    const run = (anyRun && (od.running_acct === 0 || od.running_acct === a.idx)) || startingNow(id, a);
+    const noFolders = !a.folder_count;
+    let st = a.status === 'ok' ? 'ok' : a.status === 'error' ? 'err' : 'never';
+    if (noFolders) st = 'nofold';
+    if (a.conn && a.conn.ok === false) st = 'disc';
+    if (a.role === 'store') {
+      // Ziel statt Quelle: keine Laeufe, kein Zeitplan, nie eine Luecke
+      mods.push({id, acct:a.idx, store:true, title:a.login_email || a.name, sub:'Backup-Speicher der NAS (' + (TYPE_LABEL[a.type] || a.type) + ')', state: st === 'disc' ? 'disc' : 'store', configured:true, running:false, blocked:false, why:'',
+        hint: ((dashCopy || {}).shares || []).some(x => x.dest === a.remote) ? '' : 'Zurzeit kommt hier keine Kopie an. Ordner dafür wählst du unter „Ordner der NAS“.', last:'', next:'', sched:'',
+        facts: [['Verwendung', 'Ziel, von hier wird nichts gesichert'], ['Verbindung', a.conn ? (a.conn.ok ? '✓ verbunden' : '✗ ' + (a.conn.msg || 'fehlgeschlagen').slice(0, 60)) : 'noch nicht geprüft']], detailTab:'accounts', detailLabel:'Konto'});
+      return;
+    }
+    mods.push({id, acct:a.idx, hint: a.note || (a.login_email ? '' : 'E-Mail-Adresse fehlt. „Neu verbinden“ trägt sie ein.'), title:a.login_email || a.name, sub:(TYPE_LABEL[a.type] || a.type) + (a.role === 'both' ? ' · auch Backup-Speicher' : ''), state: run ? 'run' : st, configured: !noFolders, running: run,
+      blocked: anyRun || Object.keys(dashStarting).some(k => k.startsWith('acct:')), why: noFolders ? 'Keine Ordner gewählt, dieses Konto wird nicht gesichert.' : '',
+      last: fmtRun(a.last_run, a.duration_sec), next, sched,
+      facts: [['Ordner', noFolders ? 'keine gewählt' : a.all ? 'alle, auch künftige' : a.folder_count + ' gewählt'],
+              ['Verbindung', a.conn ? (a.conn.ok ? '✓ verbunden' : '✗ ' + (a.conn.msg || 'fehlgeschlagen').slice(0, 60)) : 'noch nicht geprüft']],
+      runFn: "runModule('acct'," + a.idx + ")", detailTab: 'accounts', detailLabel: 'Konto'});
+  });
+  const g = dashGit || {};
+  const gRun = !!g.running || startingNow('git', g);
+  const gitBad = (g.items || []).filter(i => i.status === 'error').map(i => i.name);
+  let gSt = !g.configured ? 'off' : g.stale ? 'warn' : g.status === 'ok' ? 'ok' : g.status === 'error' ? 'err' : 'never';
+  mods.push({id:'git', title:'Git-Sicherung', sub:'GitHub-Repositories', state: gRun ? 'run' : gSt, configured: !!g.configured, running: gRun, blocked: false, why: g.configured ? '' : 'Noch kein Repository eingetragen.',
+    last: fmtRun(g.last_run, g.duration_sec), next: g.configured ? (g.next_run || '—') : '—',
+    sched: g.configured ? (g.day_label || 'täglich') + ' ' + (g.backup_time || '') + ' Uhr' : '—',
+    hint: gitBad.length ? 'Fehlerhaft: ' + gitBad.join(', ') + '. Häufigste Ursache: Der GitHub-Token ist abgelaufen.' : '',
+    facts: [['Repositories', String(g.repo_count == null ? '—' : g.repo_count)], ['GitHub-Token', g.token_present ? '✓ hinterlegt' : '✗ fehlt']].concat(gitBad.length ? [['Fehlerhaft', gitBad.join(', ')]] : []),
+    runFn: "runModule('git')", detailTab: 'git', detailLabel: 'Details'});
+  const im = dashImap;
+  if (im && im.ok && (im.accounts || []).length) {
+    const act = im.accounts.filter(x => x.enabled);
+    const res = act.map(x => (x.result || {}).status || 'never');
+    const iRun = !!im.running || startingNow('imap', {last_run: im.finished});
+    const iSt = !im.vault.exists ? 'off' : (!im.vault.unlocked || res.includes('locked')) ? 'locked' : (res.includes('error') || act.some(x => x.invalid)) ? 'err' : res.length && res.every(x => x === 'ok') ? 'ok' : 'never';
+    mods.push({id:'imap', title:'E-Mail (IMAP)', sub:'Postfächer → NAS (.eml, nur lesend)', state: iRun ? 'run' : iSt, configured: !!im.vault.unlocked && act.length > 0, running: iRun, blocked: false,
+      why: !im.vault.unlocked ? 'Wartet auf eine Anmeldung nach dem Neustart.' : '',
+      last: im.finished ? fmtRun(im.finished, im.duration_sec) : 'noch nie', next: im.vault.unlocked ? (od.next_run || '—') : 'wartet auf Anmeldung', sched,
+      facts: [['Postfächer', act.length + ' aktiv'], ['Fehler', act.filter(x => (x.result || {}).status === 'error').map(x => x.address).join(', ') || 'keine'],
+              ['Neu (letzter Lauf)', String(act.reduce((n, x) => n + ((x.result || {}).new || 0), 0))]],
+      runFn: "runModule('imap')", detailTab: 'imap', detailLabel: 'Details'});
+  }
+  const ns = dashNas;
+  if (ns && ns.ok && ns.available && ns.selection.include.length) {
+    const s = ns.sum;
+    const c = dashCopy && dashCopy.ok ? dashCopy : {shares:[], settings:{}}, sh = c.shares, run = !!c.running || startingNow('nas', {last_run: (sh[0] || {}).last_run});
+    const good = sh.filter(x => x.last_ok).map(x => x.last_ok).sort(), bad = sh.filter(x => x.status === 'error'), late = sh.filter(x => x.last_ok && ageDays(x.last_ok) > 3);
+    const st = run ? 'run' : bad.length || c.error ? 'err' : c.paused ? 'paused' : late.length ? 'warn' : !sh.length || sh.some(x => !x.last_ok) ? 'nocopy' : sh.some(x => x.status === 'partial') ? 'part' : sh.some(x => x.status === 'warn') ? 'note' : 'ok';
+    mods.push({id:'nas', title:'Ordner der NAS', sub: ns.account_name ? 'Kopie außer Haus, verschlüsselt in ' + ns.account_name : 'Noch kein Ziel gewählt', state:st, configured: !!ns.account_name, running:run, blocked:false, why: ns.account_name ? '' : 'Es ist noch kein Ziel gewählt.',
+      last: good.length ? fmtRun(good[0]) : 'noch nie', next: run ? 'läuft' : c.paused ? 'angehalten' : 'täglich ' + (c.settings.time || '') + ' Uhr', sched: 'täglich ' + (c.settings.time || '') + ' Uhr',
+      hint: run ? ccText(c) : bad.length || c.error ? bad.map(x => x.share + ': ' + x.message).concat(c.error || []).join(' ') : sh.filter(x => x.message).map(x => x.share + ': ' + x.message).join(' ') + (s.missing.length ? ' Nicht mehr vorhanden: ' + s.missing.join(', ') + '.' : ''),
+      facts: [['Ordner', ns.selection.include.join(', ')], ['Größe', fmtBytes(s.bytes) + (s.unmeasured.length ? ' (wird noch gemessen)' : '')]], detailTab:'nas', detailLabel:'Details'});
+  }
+  if (ns && ns.ok && ns.available) ((dashCopy || {}).gaps || []).forEach(x => mods.push({id:'gap:' + x, plan:true, gap:true, title:x, sub:'Freigabe der NAS', state:'gap', configured:true, running:false, blocked:false, why:'', last:'', next:'', sched:'',
+    hint:'Diese Freigabe liegt nur auf der NAS.' + (x.toLowerCase() === 'multimedia' ? ' Bei einem Ausfall wären auch die Fotos aus Immich und Nextcloud weg.' : ''), facts:[], detailTab:'nas', detailLabel:'Auswahl'}));
+  const nw = dashWatch || {};
+  (nw.new_shares || []).forEach(x => mods.push({id:'new:' + x, watch:true, plan:true, share:true, title:x, sub:'Neue Freigabe der NAS', state:'fresh', configured:true, running:false, blocked:false, why:'', last:'', next:'', sched:'', hint:'BackupsToNAS sieht diese Freigabe noch nicht. „Details“ zeigt, was zu tun ist.', facts:[], detailTab:'watch', detailLabel:'Details'}));
+  (nw.locked_shares || []).forEach(x => mods.push({id:'shut:' + x, watch:true, plan:true, share:true, title:x, sub:'Freigabe der NAS', state:'shut', configured:true, running:false, blocked:false, why:'', last:'', next:'', sched:'', hint:'backup-leser darf diese Freigabe nicht lesen. Der Lesegruppe in QTS „RO“ geben.', facts:[], detailTab:'watch', detailLabel:'Details'}));
+  // Sicherungen anderer Programme: je Art eine Zeile, nur in der Uebersicht
+  const wi = ((dashWatch || {}).items || []).filter(x => x.state !== 'ignored');
+  [['Proxmox', 'Sicherungen der virtuellen Maschinen und Container', x => x.kind === 'guest' || x.kind === 'config'], ['PBS', 'Proxmox Backup Server, zweite Sicherung', x => x.kind === 'pbs'], ['Veeam', 'Sicherungen der Windows-Rechner', x => x.kind === 'job'],
+    ...wi.filter(x => x.kind === 'folder').map(d => [d.title, 'Uploads vom Gerät nach ' + d.source, x => x.id === d.id])].forEach(([t, sub, f]) => {
+    const l = wi.filter(f), old = l.filter(x => x.state !== 'ok' && x.state !== 'wait'), dev = l.length && l[0].kind === 'folder', newest = Math.max(0, ...l.map(x => x.ts));
+    if (l.length) mods.push({id:'watch:' + t, watch:true, plan:true, title:t, sub, state: old.length ? 'old' : l.some(x => x.state === 'wait') ? 'never' : 'ok', configured:true, running:false, blocked:false, why:'', last:'', next:'', sched:'', newest,
+      hint: old.length ? dev ? 'Seit mehr als ' + l[0].days + ' Tagen kommt nichts mehr an. Bitte am Gerät die App öffnen.' : t === 'PBS' ? 'Es kommen keine neuen Sicherungen an.' : old.slice(0, 4).map(x => x.title + (x.ts ? ' veraltet' : ' fehlt')).join(', ') + (old.length > 4 ? ' und ' + (old.length - 4) + ' weitere' : '') : '', facts:[], detailTab:'watch', detailLabel:'Details'});
+  });
+  const sf = ((dashSelf || {}).archives || {}).self || {}, sRun = !!(dashSelf || {}).running || startingNow('self', {last_run: sf.last_run});
+  mods.push({id:'self', title:'BackupsToNAS selbst', sub:'Konten, Zugänge und Einstellungen, verschlüsselt', state: sRun ? 'run' : sf.status === 'ok' ? 'ok' : sf.status === 'error' ? 'err' : 'never', configured: true, running: sRun, blocked: false, why: '',
+    last: sf.last_run ? fmtRun(sf.last_run, sf.duration_sec) : 'noch nie', next: 'innerhalb von 24 Stunden', sched: 'täglich', hint: sf.status === 'error' ? sf.message : '',
+    facts: [['Rückholung', sf.verified ? '✓ geprüft ' + sf.verified.slice(0, 16) : 'noch nicht geprüft'], ['Stände', sf.snapshots ? String(sf.snapshots) : '—'], ['Größe', fmtBytes(sf.bytes)]], detailTab: 'self', detailLabel: 'Details'});
+  return mods;
+}
+const DASH_LABEL = {fresh:['warn','Nicht eingebunden'], shut:['err','Gesperrt'], part:['err','Unvollständig'], gap:['err','Keine Kopie außer Haus'], old:['err','Veraltet'], paused:['warn','Angehalten'], note:['warn','OK mit Hinweis'], nocopy:['warn','Noch keine Kopie'], store:['off','Speicher'], nofold:['warn','Nicht gesichert'], locked:['warn','Wartet auf Anmeldung'], disc:['err','Nicht verbunden'], ok:['ok','OK'], err:['err','Fehler'], warn:['warn','Veraltet'], run:['run','Läuft…'], off:['off','Nicht eingerichtet'], never:['off','Noch kein Lauf']};
+// Uebersicht: eine Zeile je Sicherung, Probleme zuerst
+function renderOverview(mods) {
+  const box = document.getElementById('ov-rows');
+  const rank = m => ({err:0, disc:0, nofold:0, part:0, shut:0, fresh:1, gap:0, old:0, paused:1, note:4, nocopy:1, locked:1, warn:1, never:2, off:2, run:3, store:5})[m.state] ?? 4;
+  box.innerHTML = '';
+  [...mods].sort((a, b) => rank(a) - rank(b)).forEach(m => {
+    const [pc, pt] = DASH_LABEL[m.state];
+    const conn = (m.facts.find(f => f[0] === 'Verbindung') || [])[1] || '';
+    const hint = (m.state === 'disc' ? conn.replace('✗ ', '') : '') || m.hint || (!m.configured ? m.why : '');
+    const row = el('button', {class:'ov-row', onclick:() => showTab(m.detailTab || 'sources')}, [
+      el('span', {class:'pill ' + pc, text:pt}),
+      el('span', {class:'ov-name'}, [el('b', {text:m.title}), el('small', {text:m.sub})]),
+      el('span', {class:'ov-last'}, [el('span', {text:m.store ? 'Ziel, keine Quelle' : m.share ? 'Wird nicht gesichert' : m.watch ? 'Neueste: ' + (m.newest ? new Date(m.newest * 1000).toLocaleString('de-DE', {dateStyle:'medium', timeStyle:'short'}) : 'keine') : m.gap ? 'Nicht ausgewählt' : 'Letzter Lauf: ' + m.last}), hint ? el('small', {class: m.state === 'run' || m.state === 'note' ? '' : 'ov-hint', text:hint}) : el('small', {text: m.watch ? 'Wird nur beobachtet' : m.store ? 'Empfängt die Kopien der NAS' : 'Nächster: ' + m.next})])]);
+    box.appendChild(m.state === 'disc' && m.acct ? el('div', {class:'ov-item'}, [row, el('button', {class:'btn btn-primary', text:'Neu verbinden', onclick:() => cloudConnect(null, m.acct)})]) : row);
+  });
+}
+// Hinzufuegen: ein Einstieg fuer alle Arten
+const SRC_TYPES = [
+  ['OneDrive', 'Microsoft-Konto, privat oder Firma', () => cloudConnect('microsoft')],
+  ['Google Drive', 'Google-Konto', () => cloudConnect('google')],
+  ['Ordner der NAS', 'Freigaben und Ordner für die Kopie außer Haus', () => showTab('nas')],
+  ['Online-Speicher', 'Ziel für die Kopie außer Haus: SFTP (z. B. Hetzner), S3 oder Jottacloud', () => storageEdit(null)],
+  ['Handy', 'Prüfen, ob Fotos und Dateien vom Handy ankommen', () => showTab('watch')],
+  ['E-Mail-Postfach', 'Nur Adresse und Passwort nötig', () => { showTab('imap'); loadImap().then(() => imapEdit(0)); }],
+  ['GitHub-Repository', 'Nur die Adresse nötig', () => { showTab('git'); document.getElementById('git-add-form').hidden = false; document.getElementById('ga-url').focus(); }]];
+function srcToggleAdd(open) {
+  const b = document.getElementById('src-add'), btn = document.getElementById('src-add-btn');
+  b.hidden = open === undefined ? !b.hidden : !open;
+  btn.setAttribute('aria-expanded', String(!b.hidden));
+  const g = document.getElementById('src-types');
+  if (!g.children.length) SRC_TYPES.forEach(([t, d, fn]) => g.appendChild(el('button', {class:'src-type', onclick:() => { srcToggleAdd(false); fn(); }}, [el('b', {text:t}), el('small', {text:d})])));
+}
+function renderDash() {
+  const mods = dashModules();
+  const box = document.getElementById('dash-modules');
+  if (!box) return;
+  box.innerHTML = '';
+  mods.filter(m => !m.watch).forEach(m => {
+    const [pc, pt] = DASH_LABEL[m.state];
+    const cls = m.state === 'ok' ? 'ok' : (m.state === 'err' || m.state === 'disc' || m.state === 'gap' || m.state === 'part') ? 'err' : (m.state === 'warn' || m.state === 'paused' || m.state === 'note' || m.state === 'locked' || m.state === 'nofold' || m.state === 'nocopy') ? 'warn' : m.state === 'run' ? 'run' : '';
+    const dl = el('dl', {}, (m.store || m.plan ? [] : [el('dt', {text:'Letzter Lauf'}), el('dd', {text:m.last}), el('dt', {text:'Nächster Lauf'}), el('dd', {text:m.next}), el('dt', {text:'Zeitplan'}), el('dd', {text:m.sched})])
+      .concat(m.facts.flatMap(f => [el('dt', {text:f[0]}), el('dd', {text:f[1]})])));
+    const dis = !m.configured || m.running || m.blocked;
+    const run = el('button', {class:'btn btn-success', onclick:() => (m.id === 'git' ? runModule('git') : m.id === 'self' ? runModule('self') : m.id === 'nas' ? runModule('nas') : m.id === 'imap' ? runModule('imap') : runModule('acct', Number(m.id.split(':')[1])))});
+    run.disabled = dis;
+    if (m.running) { run.appendChild(el('span', {class:'spinner'})); run.appendChild(document.createTextNode(' Läuft…')); } else run.textContent = '▶ Jetzt starten';
+    if (m.why && !m.configured) run.title = m.why;
+    const tabBtn = m.detailTab ? el('button', {class:'btn btn-secondary', text:m.detailLabel + ' →', onclick:() => showTab(m.detailTab)}) : null;
+    const head = el('div', {class:'mod-head'}, [el('span', {}, [el('span', {class:'mod-title', text:m.title}), el('div', {style:'font-size:12px;color:var(--muted2)', text:m.sub})]), el('span', {class:'pill ' + pc, text:pt})]);
+    const kids = [head, dl];
+    if (m.why && !m.configured) kids.push(el('div', {class:'form-hint', text:m.why}));
+    if ((m.acct || m.plan || m.id === 'nas') && m.hint) kids.push(el('div', {class:'form-hint', style:m.store || m.plan ? '' : 'color:var(--badge-err)', text:m.hint}));
+    kids.push(el('div', {class:'mod-actions'}, (m.state === 'disc' && m.acct ? [el('button', {class:'btn btn-primary', text:'Neu verbinden', onclick:() => cloudConnect(null, m.acct)})] : m.store || m.plan ? [] : [run]).concat(tabBtn ? [tabBtn] : [])));
+    box.appendChild(el('div', {class:'mod ' + cls}, kids));
+  });
+  renderOverview(mods);
+  const bad = mods.filter(m => m.state === 'err' || m.state === 'warn' || m.state === 'disc' || m.state === 'locked' || m.state === 'nofold' || m.state === 'gap' || m.state === 'old' || m.state === 'part' || m.state === 'shut' || m.state === 'fresh').length;
+  const never = mods.filter(m => m.state === 'never').length;
+  const runN = mods.filter(m => m.running).length;
+  const sp = document.getElementById('dash-summary-pill'), st = document.getElementById('dash-summary-text');
+  if (bad) { sp.className = 'pill err'; sp.textContent = bad + (bad === 1 ? ' Problem' : ' Probleme'); st.textContent = 'Mindestens eine Sicherung fehlt, ist fehlgeschlagen, veraltet oder nicht verbunden.'; }
+  else if (runN) { sp.className = 'pill run'; sp.textContent = 'Läuft'; st.textContent = runN + (runN === 1 ? ' Sicherung läuft gerade.' : ' Sicherungen laufen gerade.'); }
+  else if (never) { sp.className = 'pill off'; sp.textContent = 'Noch nicht gelaufen'; st.textContent = never + (never === 1 ? ' Sicherung ist eingerichtet, aber noch nie gelaufen.' : ' Sicherungen sind eingerichtet, aber noch nie gelaufen.'); }
+  else { sp.className = 'pill ok'; sp.textContent = 'Alles in Ordnung'; st.textContent = 'Alle eingerichteten Sicherungen sind aktuell.'; }
+  document.getElementById('live-indicator').hidden = !runN;
+  renderBadge();
+}
+// Kopfzeilen-Badge: Zusammenfassung der letzten Verbindungsproben aller Cloud-Konten
+function renderBadge() {
+  const badge = document.getElementById('conn-badge');
+  const list = (dashOd && dashOd.accounts_info) || [];
+  if (!list.length) { badge.className = 'badge checking'; badge.textContent = 'Keine Cloud-Konten'; return; }
+  const tested = list.filter(a => a.conn);
+  const ok = tested.filter(a => a.conn.ok).length;
+  if (!tested.length) { badge.className = 'badge checking'; badge.textContent = 'Konten: nicht geprüft'; return; }
+  if (ok === list.length) { badge.className = 'badge connected'; badge.textContent = (list.length === 1 ? 'Konto verbunden ✓' : 'Alle ' + list.length + ' Konten verbunden ✓'); }
+  else { badge.className = 'badge disconnected'; badge.textContent = ok + ' von ' + list.length + ' Konten verbunden'; }
+}
+function renderDashLog() {
+  const sel = document.getElementById('dash-logsel').value;
+  const src = sel === 'git' ? dashGit : dashOd;
+  document.getElementById('log-box').textContent = ((src && src.log_tail) || []).join('\n') || 'Kein Log vorhanden.';
+  document.getElementById('btn-clearlog').style.display = sel === 'git' ? 'none' : '';
+}
+function gotoTab(name) {
+  showTab(name);
+}
+let dashTimer = null, lastAutoTest = 0;
+async function loadDashboard(skipTest) {
+  try {
+    const [a, g, o, im, na, cp, wa] = await Promise.all([fetch('/cgi-bin/status.py').then(r => r.json()), fetch('/cgi-bin/git-status.py').then(r => r.json()), fetch('/cgi-bin/archive.py?action=status').then(r => r.json()).catch(() => null), fetch('/cgi-bin/imap.py?action=status').then(r => r.json()).catch(() => null), fetch('/cgi-bin/nas-folders.py?action=summary').then(r => r.json()).catch(() => null), fetch('/cgi-bin/cloud-copy.py?action=status').then(r => r.json()).catch(() => null), fetch('/cgi-bin/cloud-copy.py?action=watch').then(r => r.json()).catch(() => null)]);
+    dashOd = a; dashGit = g; dashSelf = o; dashImap = im; dashNas = na; dashCopy = cp; dashWatch = wa;
+    Object.keys(dashStarting).forEach(k => { if (k === 'nas' ? (cp && cp.running) : k === 'git' ? g.running : k === 'self' ? (o && o.running) : k === 'imap' ? (im && im.running) : a.running) delete dashStarting[k]; });
+    renderDash(); renderDashLog();
+    // Verbindungen einmal beim Oeffnen und danach hoechstens alle 30 Minuten im Hintergrund pruefen
+    const stale = (a.accounts_info || []).some(x => !x.conn);
+    const due = Date.now() - lastAutoTest > (stale ? 120000 : 1800000);
+    if (!skipTest && due && (a.accounts_info || []).length && !a.running) { lastAutoTest = Date.now(); accTestAll(true); }
+  } catch(e) { document.getElementById('log-box').textContent = 'Fehler beim Laden.'; }
+  // waehrend ein Lauf aktiv ist, schneller aktualisieren
+  clearTimeout(dashTimer);
+  if (dashModules().some(m => m.running)) dashTimer = setTimeout(() => loadDashboard(true), 3000);
+}
+
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n <= 0) return '—';
+  const u = ['B','KB','MB','GB','TB']; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return n.toFixed(i ? 1 : 0) + ' ' + u[i];
+}
+function gitPill(it) {
+  if (it.status === 'error') return '<span class="pill err">Fehler</span>';
+  if (it.stale) return '<span class="pill warn">Veraltet</span>';
+  return '<span class="pill ok">OK</span>';
+}
+function gitRows(items, type) {
+  const rows = items.filter(i => i.type === type).map(i =>
+    `<tr><td>${esc(i.name)}</td><td>${gitPill(i)}</td><td>${fmtBytes(i.bytes)}</td><td>${esc(i.last_success || 'noch nie')}</td></tr>`);
+  return rows.join('') || '<tr><td colspan="4" style="color:var(--muted2)">Nichts konfiguriert.</td></tr>';
+}
+
+let gitFormLoaded = false, gitLast = null;
+async function loadGit() {
+  try {
+    const r = await fetch('/cgi-bin/git-status.py');
+    const d = await r.json();
+    const card = document.getElementById('git-card-status');
+    const sv = document.getElementById('git-status');
+    let sub = 'Noch kein Lauf';
+    if (!d.configured) { card.className = 'card'; sv.textContent = '—'; sub = 'Nicht eingerichtet'; }
+    else if (d.stale) { card.className = 'card err'; sv.textContent = 'Veraltet'; sub = 'Kein erfolgreicher Lauf seit über 26 Stunden'; }
+    else if (d.status === 'ok') { card.className = 'card ok'; sv.textContent = 'OK'; sub = 'Letzter Lauf erfolgreich'; }
+    else if (d.status === 'error') { card.className = 'card err'; sv.textContent = 'Fehler'; sub = 'Letzter Lauf mit Fehlern'; }
+    else { card.className = 'card'; sv.textContent = '—'; }
+    document.getElementById('git-status-sub').textContent = sub;
+    const m = (d.last_run || '').match(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/);
+    document.getElementById('git-lastrun-date').textContent = m ? m[1] : '';
+    document.getElementById('git-lastrun').textContent = m ? m[2] : '—';
+    document.getElementById('git-duration').textContent = d.duration_sec ? d.duration_sec + 's' : '';
+    document.getElementById('git-nextrun').textContent = d.configured ? (d.next_run || '—') : '—';
+    document.getElementById('git-schedule').textContent = d.configured ? (d.day_label + ' ' + d.backup_time + ' Uhr') : '';
+    document.getElementById('git-creds').innerHTML =
+      `<span class="${d.token_present ? 'cred-ok' : 'cred-miss'}">${d.token_present ? '✓' : '✗'} GitHub-Token${d.token_present || !d.tokens ? '' : ' (fehlt: ' + Object.keys(d.tokens).filter(k => !d.tokens[k]).map(esc).join(', ') + ')'}</span>` +
+      (d.snapshot_configured ? `<br><span class="${d.ssh_key_present ? 'cred-ok' : 'cred-miss'}">${d.ssh_key_present ? '✓' : '✗'} SSH-Schlüssel</span>` : '');
+    document.getElementById('git-snap-section').hidden = !d.snapshot_configured;
+    document.getElementById('git-ssh-help').hidden = !(d.snapshot_configured || d.ssh_pubkey);
+    document.getElementById('git-ssh-section').hidden = document.getElementById('git-ssh-help').hidden;
+    document.getElementById('git-target').textContent = d.target || '';
+    const rt = d.target || '/share/Backup/repo-backups';
+    document.getElementById('restore-cmd1').textContent = 'git clone ' + rt + '/bundles/<Datum>/<Repo>.bundle <Zielordner>';
+    document.getElementById('restore-cmd2').textContent = 'git clone ' + rt + '/mirrors/<Repo>.git <Zielordner>';
+    document.getElementById('git-empty').hidden = !!d.configured;
+    gitLast = d; gitRenderRepos();
+    document.getElementById('git-snap-rows').innerHTML = gitRows(d.items || [], 'snapshot');
+    document.getElementById('git-log-box').textContent = (d.log_tail || []).join('\n') || 'Noch kein Git-Log vorhanden.';
+    const pk = document.getElementById('git-pubkey-area');
+    pk.innerHTML = d.ssh_pubkey
+      ? '<div class="form-hint" style="font-size:13px;margin-top:10px">Öffentlicher Schlüssel (in <span style="font-family:monospace">~/.ssh/authorized_keys</span> der Quelle eintragen, mit <span style="font-family:monospace">command="rrsync -ro …"</span>):</div><div class="codebox">' + esc(d.ssh_pubkey) + '</div>'
+      : '';
+    const btn = document.getElementById('btn-rungit');
+    btn.disabled = !!d.running;
+    btn.innerHTML = d.running ? '<span class="spinner"></span> Git-Sicherung läuft...' : '▶ Jetzt sichern (Git)';
+  } catch(e) { document.getElementById('git-log-box').textContent = 'Fehler beim Laden.'; }
+}
+
+// ── Repositories (Liste, Hinzufügen, Token einrichten) ──
+function gitRepoLines() {
+  return gitLines('g-repos').filter(l => l.indexOf('|') > 0).map(l => ({name: l.split('|')[0], url: l.slice(l.indexOf('|') + 1)}));
+}
+function gitRenderRepos() {
+  const box = document.getElementById('git-repo-list'); if (!box) return;
+  const repos = gitRepoLines(), d = gitLast || {};
+  box.innerHTML = '';
+  if (!repos.length) { box.appendChild(el('div', {style:'color:var(--muted2)', text:'Noch kein Repository eingetragen. Mit „+ Repository hinzufügen“ beginnen.'})); return; }
+  repos.forEach(rp => {
+    const it = (d.items || []).find(i => i.type === 'mirror' && i.name === rp.name);
+    const own = d.own_tokens && d.own_tokens[rp.name], has = d.tokens && d.tokens[rp.name];
+    const tokTxt = own ? '✓ eigener Token' : has ? '⚠ Standard-Token (gilt nur für Repos deines eigenen Kontos)' : '✗ kein Token (nur öffentliche Repos)';
+    const head = el('div', {class:'mod-head'}, [el('span', {class:'mod-title', text:rp.name}),
+      it ? el('span', {class:'pill ' + (it.status === 'error' ? 'err' : it.stale ? 'warn' : 'ok'), text: it.status === 'error' ? 'Fehler' : it.stale ? 'Veraltet' : 'OK'}) : el('span', {class:'pill off', text:'noch kein Lauf'})]);
+    const dl = el('dl', {}, [
+      el('dt', {text:'Adresse'}), el('dd', {text:rp.url, style:'word-break:break-all'}),
+      el('dt', {text:'Token'}), el('dd', {text:tokTxt, class: own ? 'cred-ok' : has ? '' : 'cred-miss', style: !own && has ? 'color:#facc15' : ''}),
+      el('dt', {text:'Letzter Erfolg'}), el('dd', {text: it && it.last_success ? it.last_success : 'noch nie'}),
+      el('dt', {text:'Bundle'}), el('dd', {text: it ? fmtBytes(it.bytes) : '—'})]);
+    const acts = el('div', {class:'mod-actions'}, [
+      el('button', {class:'btn btn-secondary', text:'Token eintragen', onclick:() => gitOpenToken(rp)}),
+      el('button', {class:'btn btn-danger', text:'Entfernen', onclick:() => gitRemoveRepo(rp.name)})]);
+    box.appendChild(el('div', {class:'mod ' + (it ? (it.status === 'error' ? 'err' : 'ok') : '')}, [head, dl, acts]));
+  });
+}
+function gitToggleAdd() {
+  const f = document.getElementById('git-add-form'); f.hidden = !f.hidden;
+  if (!f.hidden) document.getElementById('ga-url').focus();
+}
+async function gitSaveRepoLines(lines, okText) {
+  if (!gitFormLoaded) await loadGitConfig();
+  document.getElementById('g-repos').value = lines.join('\n');
+  gitRenderRepos();
+  await saveGit();
+  showMsg('git-repo-msg', okText, true);
+}
+async function gitAddRepo() {
+  const inp = document.getElementById('ga-url'), btn = document.getElementById('ga-go');
+  const m = inp.value.trim().match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9][A-Za-z0-9-]*)\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[\/?#].*)?$/);
+  if (!m || /^\.+$/.test(m[2])) { showMsg('git-repo-msg', 'Das ist keine GitHub-Adresse (Beispiel: https://github.com/Konto/Repo).', false); return; }
+  const url = 'https://github.com/' + m[1] + '/' + m[2] + '.git';
+  if (!gitFormLoaded) await loadGitConfig();
+  const have = gitRepoLines();
+  if (have.some(r => r.url.replace(/\.git$/, '').toLowerCase() === url.slice(0, -4).toLowerCase())) { showMsg('git-repo-msg', 'Dieses Repository wird schon gesichert.', false); return; }
+  // Name aus der Adresse, bei gleichem Namen mit Konto davor
+  const free = n => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n) && !have.some(r => r.name.toLowerCase() === n.toLowerCase());
+  const name = [m[2], m[1] + '-' + m[2], m[1] + '-' + m[2] + '-2'].find(free);
+  if (!name) { showMsg('git-repo-msg', 'Für dieses Repository ließ sich kein freier Name bilden.', false); return; }
+  btn.disabled = true;
+  try {
+    await gitSaveRepoLines(gitLines('g-repos').concat([name + '|' + url]), '„' + name + '“ hinzugefügt. Zugriff wird geprüft …');
+    inp.value = ''; document.getElementById('git-add-form').hidden = true;
+    const d = await (await fetch('/cgi-bin/git-token.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({repo:name, action:'check'}).toString()})).json();
+    if (!d.ok) showMsg('git-repo-msg', d.error, false);
+    else if (d.private) { showMsg('git-repo-msg', '„' + name + '“ ist privat. Bitte noch den Token eintragen.', true); gitOpenToken({name, url}); }
+    else { showMsg('git-repo-msg', '✓ „' + name + '“ ist lesbar. Die Sicherung startet jetzt.', true); runGit(); }
+  } catch(e) { showMsg('git-repo-msg', 'Keine Verbindung zum Server.', false); }
+  btn.disabled = false;
+}
+async function gitRemoveRepo(name) {
+  if (!confirm('Repository „' + name + '“ aus der Sicherung entfernen? Bereits gesicherte Bundles bleiben auf der NAS liegen.')) return;
+  await gitSaveRepoLines(gitLines('g-repos').filter(l => l.split('|')[0] !== name), 'Repository „' + name + '“ entfernt.');
+}
+function gitOpenToken(rp) {
+  const owner = (rp.url.match(/^https:\/\/github\.com\/([^/]+)\//) || [])[1] || 'dem Besitzer';
+  const repoName = ((rp.url.match(/\/([^/]+?)(\.git)?$/) || [])[1]) || 'das Repository';
+  const panel = document.getElementById('git-token-panel');
+  panel.innerHTML = '';
+  const li = t => el('li', {text:t});
+  const inp = el('input', {id:'git-token-in', type:'password', autocomplete:'off', placeholder:'github_pat_…'});
+  const save = el('button', {class:'btn btn-primary', text:'Prüfen und speichern', onclick: async () => {
+    if (!inp.value.trim()) { showMsg('git-token-msg', 'Bitte den Token einfügen.', false); return; }
+    save.disabled = true; showMsg('git-token-msg', 'Teste den Zugriff auf GitHub …', true);
+    try {
+      const d = await (await fetch('/cgi-bin/git-token.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({repo:rp.name, token:inp.value.trim()}).toString()})).json();
+      if (d.ok) { panel.innerHTML = ''; showMsg('git-repo-msg', '✓ ' + d.message + ' Die Sicherung startet jetzt.', true); runGit(); }
+      else showMsg('git-token-msg', d.error, false);
+    } catch(e) { showMsg('git-token-msg', 'Keine Verbindung zum Server.', false); }
+    save.disabled = false;
+  }});
+  panel.appendChild(el('div', {class:'section'}, [
+    el('h3', {text:'Token eintragen: ' + rp.name}),
+    el('div', {class:'form-row'}, [el('label', {for:'git-token-in', text:'GitHub-Token (nur für dieses Repository, nur lesend)'}), inp]),
+    el('div', {style:'display:flex;gap:10px;flex-wrap:wrap'}, [save, el('button', {class:'btn btn-secondary', text:'Abbrechen', onclick:() => { panel.innerHTML = ''; }})]),
+    el('div', {id:'git-token-msg'}),
+    el('details', {style:'margin-top:16px'}, [el('summary', {text:'So entsteht der Token bei GitHub', style:'cursor:pointer;font-size:14px;color:var(--muted)'}),
+      el('ol', {style:'margin:10px 0 0;padding-left:22px;font-size:14px;line-height:1.7;color:var(--muted)'}, [
+        li('Wer: Besitzer des Repositorys („' + owner + '“), angemeldet auf github.com.'),
+        li('Profilbild → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.'),
+        li('Expiration: möglichst lang, z. B. 1 Jahr. Läuft er ab, bricht die Sicherung ab.'),
+        li('Repository access: Only select repositories → ' + repoName + '. Permissions → Contents → Read-only.'),
+        li('Generate token, kopieren und hier einfügen.')])])]));
+  panel.scrollIntoView({behavior:'smooth', block:'start'});
+  inp.focus();
+}
+
+async function loadGitConfig() {
+  try {
+    const r = await fetch('/cgi-bin/config.py');
+    const d = await r.json();
+    const g = d.global || {};
+    document.getElementById('g-time').value = g.GIT_BACKUP_TIME || '21:00';
+    const days = new Set((g.GIT_BACKUP_DAYS || '1 2 3 4 5 6 7').split(/\s+/).filter(Boolean));
+    document.querySelectorAll('.gday-btn').forEach(b => b.classList.toggle('active', days.has(b.dataset.day)));
+    document.getElementById('g-target').value = g.GIT_TARGET || '';
+    document.getElementById('g-ret-days').value = g.GIT_RETENTION_DAYS || '14';
+    document.getElementById('g-ret-months').value = g.GIT_RETENTION_MONTHS || '12';
+    document.getElementById('g-repos').value = (g.GIT_REPOS || '').split(/\s+/).filter(Boolean).join('\n');
+    gitRenderRepos();
+    document.getElementById('g-src-host').value = g.GIT_SRC_HOST || '';
+    document.getElementById('g-src-user').value = g.GIT_SRC_USER || '';
+    document.getElementById('g-src-paths').value = (g.GIT_SRC_PATHS || '').split(/\s+/).filter(Boolean).join('\n');
+    gitFormLoaded = true;
+  } catch(e) {}
+}
+
+function gitLines(id) {
+  return document.getElementById(id).value.split('\n').map(l => l.trim()).filter(Boolean);
+}
+
+async function saveGit() {
+  const repos = gitLines('g-repos'), paths = gitLines('g-src-paths');
+  for (const l of repos.concat(paths)) {
+    if (/\s/.test(l) || l.indexOf('|') < 1 || l.endsWith('|')) { showMsg('git-cfg-msg', 'Ungültige Zeile (Format name|wert, ohne Leerzeichen): ' + l, false); return; }
+  }
+  if (!/^\d{1,2}:\d{2}$/.test(document.getElementById('g-time').value.trim())) { showMsg('git-cfg-msg', 'Uhrzeit bitte als HH:MM eintragen.', false); return; }
+  const params = new URLSearchParams({
+    GIT_BACKUP_TIME: document.getElementById('g-time').value.trim(),
+    GIT_BACKUP_DAYS: [...document.querySelectorAll('.gday-btn.active')].map(b => b.dataset.day).join(' ') || '1 2 3 4 5 6 7',
+    GIT_TARGET: document.getElementById('g-target').value.trim() || '/share/Backup/repo-backups',
+    GIT_RETENTION_DAYS: document.getElementById('g-ret-days').value || '14',
+    GIT_RETENTION_MONTHS: document.getElementById('g-ret-months').value || '12',
+    GIT_REPOS: repos.join(' '),
+    GIT_SRC_HOST: document.getElementById('g-src-host').value.trim(),
+    GIT_SRC_USER: document.getElementById('g-src-user').value.trim(),
+    GIT_SRC_PATHS: paths.join(' ')
+  });
+  const btn = document.getElementById('btn-savegit');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/cgi-bin/config.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:params.toString()});
+    const d = await r.json();
+    showMsg('git-cfg-msg', d.ok ? 'Gespeichert ✓' : 'Fehler: ' + (d.error||''), d.ok);
+    if (d.ok) loadGit();
+  } catch(e) { showMsg('git-cfg-msg', 'Fehler: ' + e, false); }
+  btn.disabled = false;
+}
+
+async function runGit() {
+  const btn = document.getElementById('btn-rungit');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/cgi-bin/run-git.py', {method:'POST'});
+    const d = await r.json();
+    showMsg('git-run-msg', d.ok ? '✓ Git-Sicherung gestartet' : 'Fehler: ' + (d.error||''), d.ok);
+    setTimeout(loadGit, 1500);
+  } catch(e) { showMsg('git-run-msg', 'Fehler: ' + e, false); btn.disabled = false; }
+}
+
+// ── Cloud-Konten ─────────────────────────────────────────────────────────────
+let acctList = [], acctTypes = {};
+async function accApi(params) {
+  const r = await fetch('/cgi-bin/accounts.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:params.toString()});
+  return r.json();
+}
+function el(tag, props, kids) {
+  const e = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e[k] = v; else e.setAttribute(k, v);
+  });
+  (kids || []).forEach(c => e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+  return e;
+}
+function accConnPill(a) {
+  const c = a.conn;
+  if (!a.remote_exists) return el('span', {class:'pill err', text:'Nicht verbunden', title:'Die Verbindung wurde noch nicht eingerichtet.'});
+  if (!c) return el('span', {class:'pill off', text:'Nicht geprüft'});
+  return el('span', {class:'pill ' + (c.ok ? 'ok' : 'err'), text: c.ok ? 'Verbunden' : 'Verbindung fehlgeschlagen', title: (c.msg || '') + ' (' + (c.ts || '') + ')'});
+}
+async function loadAccounts() {
+  try {
+    const d = await accApi(new URLSearchParams({action:'list'}));
+    if (!d.ok) { document.getElementById('acc-list').textContent = d.error || 'Fehler'; return; }
+    acctList = d.accounts; acctTypes = d.types || {};
+    accRender();
+  } catch(e) { document.getElementById('acc-list').textContent = 'Fehler beim Laden.'; }
+}
+function accRender() {
+  const box = document.getElementById('acc-list'); box.innerHTML = '';
+  if (!acctList.length) { box.appendChild(el('div', {style:'color:var(--muted2)', text:'Noch kein Konto eingerichtet. Mit „+ Konto hinzufügen“ beginnen.'})); return; }
+  acctList.forEach(a => {
+    const head = el('div', {class:'mod-head'}, [el('span', {class:'mod-title', text:a.login_email || a.name}), el('span', {style:'display:flex;gap:6px;flex-wrap:wrap'}, [el('span', {class:'pill off', text:a.type_label}), accConnPill(a)])]);
+    const dl = el('dl', {}, [
+      ...(a.role === 'store' ? [el('dt', {text:'Verwendung'}), el('dd', {text:'nur Backup-Speicher der NAS, von hier wird nichts gesichert'})] : [el('dt', {text:'Ziel'}), el('dd', {text:a.target}), ...(a.role === 'both' ? [el('dt', {text:'Verwendung'}), el('dd', {text:'Quelle und Backup-Speicher der NAS'})] : [])]),
+      ...(a.type === 'jotta' ? [el('dt', {text:'Ordner'}), el('dd', {text:(a.storage.folder ? a.storage.folder + '/' : '') + 'BackupsToNAS-Offsite'}), ...(a.storage.limit ? [el('dt', {text:'Warnen ab'}), el('dd', {text:a.storage.limit + ' GB'})] : [])] : isStorage(a) ? [el('dt', {text:a.type === 'sftp' ? 'Server' : 'Bucket'}), el('dd', {text:a.type === 'sftp' ? a.storage.user + ' auf ' + a.storage.host + ', Port ' + a.storage.port : a.storage.bucket + ' bei ' + a.storage.endpoint.replace('https://', '')}), ...(a.storage.limit ? [el('dt', {text:'Größe'}), el('dd', {text:a.storage.limit + ' GB'})] : [])] : []),
+      ...(a.login_email || isStorage(a) ? [] : [el('dt', {text:'E-Mail-Adresse'}), el('dd', {text:'fehlt, „Neu verbinden“ trägt sie ein'})]),
+      ...(a.role === 'store' ? [] : [el('dt', {text:'Ordner'}), el('dd', {text:a.all ? 'alle, auch künftige' : a.folders.length ? a.folders.length + ' gewählt' : 'noch keine gewählt'})]),
+    ]);
+    const pr = isStorage(a) ? ((dashCopy || {}).probes || {})[a.remote] : null;
+    if (isStorage(a)) { dl.appendChild(el('dt', {text:'Aufräumtest'})); dl.appendChild(el('dd', {text: !pr ? 'läuft automatisch vor der ersten Kopie' : pr.clean ? '✓ bestanden am ' + pr.ts.slice(0, 16) : '✗ ' + (pr.msg || 'noch nicht bestanden')})); }
+    const acts = el('div', {class:'mod-actions'}, [
+      el('button', {class:'btn btn-secondary', text:'Prüfen', onclick:() => accTest(a.idx)}),
+      ...(a.role === 'store' ? [] : [el('button', {class:'btn btn-secondary', text:'Ordner wählen', onclick:() => accOpenFolders(a.idx)})]),
+      ...(isStorage(a) ? [] : [el('button', {class:'btn ' + (!a.remote_exists || (a.conn && !a.conn.ok) ? 'btn-primary' : 'btn-secondary'), text: a.remote_exists ? 'Neu verbinden' : 'Verbinden', onclick:() => cloudConnect(null, a.idx)})]),
+      el('button', {class:'btn btn-secondary', text:'Bearbeiten', onclick:() => accOpenEdit(a.idx)}),
+      el('button', {class:'btn btn-danger', text:'Entfernen', onclick:() => accRemove(a.idx)}),
+    ]);
+    box.appendChild(el('div', {class:'mod ' + (a.conn && !a.conn.ok ? 'err' : a.conn && a.conn.ok ? 'ok' : '')}, [head, dl, acts]));
+  });
+}
+async function accTest(idx) {
+  showMsg('acc-msg', 'Prüfe Verbindung...', true);
+  const d = await accApi(new URLSearchParams({action:'test', acct:String(idx)}));
+  if (!d.ok) { showMsg('acc-msg', d.error || 'Fehler', false); return; }
+  const r = d.results[0];
+  showMsg('acc-msg', r.ok ? 'Verbindung in Ordnung.' : 'Verbindung fehlgeschlagen: ' + r.msg, r.ok);
+  await loadAccounts(); loadDashboard(true);
+}
+async function accTestAll(silent) {
+  const btn = document.getElementById('acc-btn-testall'); if (btn) btn.disabled = true;
+  if (!silent) showMsg('acc-msg', 'Prüfe alle Konten...', true);
+  try {
+    const d = await accApi(new URLSearchParams({action:'test', acct:'all'}));
+    if (!silent && d.ok) { const bad = d.results.filter(r => !r.ok).length; showMsg('acc-msg', bad ? bad + ' Konto/Konten mit Problem.' : 'Alle Verbindungen in Ordnung.', !bad); }
+  } catch(e) {}
+  if (btn) btn.disabled = false;
+  await loadAccounts(); loadDashboard(true);
+}
+async function accRemove(idx) {
+  const a = acctList.find(x => x.idx === idx); if (!a) return;
+  const typed = prompt('Konto „' + (a.login_email || a.name) + '“ entfernen?\nDie gesicherten Dateien und Datumsstände auf der NAS bleiben erhalten.\n\nZur Bestätigung den Remote-Namen eintippen:\n' + a.remote);
+  if (typed === null) return;
+  const d = await accApi(new URLSearchParams({action:'remove', acct:String(idx), confirm:typed.trim()}));
+  showMsg('acc-msg', d.ok ? 'Konto entfernt.' : 'Fehler: ' + (d.error || ''), d.ok);
+  document.getElementById('acc-panel').innerHTML = '';
+  await loadAccounts(); loadDashboard(true);
+}
+function accPanel(title, kids) {
+  const p = document.getElementById('acc-panel'); p.innerHTML = '';
+  const close = el('button', {class:'btn btn-secondary', text:'Schließen', style:'padding:4px 12px;font-size:12px', onclick:() => { p.innerHTML = ''; }});
+  p.appendChild(el('div', {class:'section'}, [el('div', {style:'display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px'}, [el('h3', {style:'margin:0', text:title}), close])].concat(kids)));
+  p.scrollIntoView({behavior:'smooth', block:'start'});
+}
+function accField(id, label, props, hint) {
+  const inp = el('input', Object.assign({id, autocomplete:'off'}, props || {}));
+  const row = el('div', {class:'form-row'}, [el('label', {for:id, text:label}), inp]);
+  if (hint) row.appendChild(el('div', {class:'form-hint', style:'margin-top:4px', text:hint}));
+  return row;
+}
+// ── Verbinden: Anmeldung beim Anbieter (Schritt 1 Anbieter, 2 Anmeldung, 3 Ordner) ──
+async function oauthPost(action, data) {
+  const r = await fetch('/api/oauth/' + action, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data || {})});
+  return r.json();
+}
+// ── Online-Speicher (SFTP, S3): nur Ziel, Anmeldung mit Zugangsdaten ──
+async function storageEdit(idx) {
+  if (idx && !acctList.some(x => x.idx === idx)) await loadAccounts();
+  const a = idx ? acctList.find(x => x.idx === idx) : null, s = (a && a.storage) || {};
+  showTab('accounts');
+  const f = (id, label, props, hint) => accField('st-' + id, label, props, hint), val = id => { const i = document.getElementById('st-' + id); return i ? i.value : ''; };
+  const kind = el('select', {id:'st-kind', style:'max-width:360px'}, [el('option', {value:'sftp', text:'SFTP (Hetzner Storage Box und andere)'}), el('option', {value:'s3', text:'S3-kompatibel'}), el('option', {value:'jotta', text:'Jottacloud'})]);
+  kind.value = a ? a.type : 'sftp'; kind.disabled = !!a;
+  const box = el('div', {}), fp = el('div', {}), go = el('button', {class:'btn btn-primary'});
+  let okPrint = '';
+  const keep = a ? 'Leer lassen, wenn es gleich bleibt.' : '';
+  const draw = () => {
+    box.innerHTML = ''; fp.innerHTML = ''; okPrint = '';
+    const two = kids => el('div', {style:'display:flex;gap:12px;flex-wrap:wrap'}, kids);
+    (kind.value === 'sftp' ? [
+      two([f('host', 'Server *', {type:'text', value:s.host || '', placeholder:'u123456.your-storagebox.de', autocomplete:'off'}), f('port', 'Port', {type:'number', min:'1', max:'65535', value:s.port || '22'}, 'Hetzner Storage Box: 23')]),
+      two([f('user', 'Benutzer *', {type:'text', value:s.user || '', autocomplete:'off'}), f('password', 'Passwort' + (a ? '' : ' *'), {type:'password', autocomplete:'new-password'}, keep)]),
+      two([f('folder', 'Ordner (optional)', {type:'text', value:s.folder || ''}), f('limit', 'Größe in GB (optional)', {type:'number', min:'10', value:s.limit || ''}, 'Nur nötig, wenn der Server keine Auskunft gibt.')])]
+    : kind.value === 'jotta' ? [
+      el('ol', {class:'steps'}, [el('li', {}, ['Bei Jottacloud anmelden und ', el('a', {href:'https://www.jottacloud.com/web/secure', target:'_blank', rel:'noopener noreferrer', style:'color:#60a5fa', text:'Einstellungen → Sicherheit'}), ' öffnen.']), el('li', {text:'Unter „Personal login token“ auf „Generate“ klicken und die Zeichenfolge kopieren.'}), el('li', {text:'Hier einfügen. Das Token gilt nur einmal und wird nicht gespeichert.'})]),
+      f('logintoken', 'Personal login token' + (a ? '' : ' *'), {type:'password', autocomplete:'off'}, a ? 'Nur zum Neuverbinden nötig, sonst leer lassen.' : ''),
+      two([f('folder', 'Ordner (optional)', {type:'text', value:s.folder || ''}), f('limit', 'Warnen ab (GB, optional)', {type:'number', min:'10', value:a ? s.limit || '' : '5000'}, '„Unlimited“ wird laut Anbieter ab 5 TB langsamer.')]),
+      el('p', {class:'form-hint', style:'margin:0 0 14px', text:'Der Privattarif erlaubt laut Anbieter nur private Daten, keine geschäftlichen und keine urheberrechtlich geschützten Filme oder Serien.'})]
+    : [
+      two([f('endpoint', 'Adresse (Endpoint) *', {type:'text', value:s.endpoint || '', placeholder:'https://s3.anbieter.de', autocomplete:'off'}), f('region', 'Region (optional)', {type:'text', value:s.region || ''})]),
+      two([f('bucket', 'Bucket *', {type:'text', value:s.bucket || ''}, 'Muss es schon geben.'), f('limit', 'Gebuchte Größe in GB *', {type:'number', min:'10', value:s.limit || ''}, 'S3 nennt keinen freien Platz. Danach warnt das Programm.')]),
+      two([f('key', 'Access Key *', {type:'text', value:s.key || '', autocomplete:'off'}), f('secret', 'Secret Key' + (a ? '' : ' *'), {type:'password', autocomplete:'new-password'}, keep)])]).forEach(x => box.appendChild(x));
+    go.textContent = kind.value === 'sftp' ? 'Weiter' : 'Prüfen und speichern';
+  };
+  kind.onchange = draw;
+  box.oninput = e => { if (['st-host', 'st-port'].includes(e.target.id) && okPrint) { fp.innerHTML = ''; okPrint = ''; go.textContent = 'Weiter'; } };
+  go.onclick = async () => {
+    const q = {kind:kind.value}; ['name', 'limit', 'host', 'port', 'user', 'password', 'folder', 'endpoint', 'bucket', 'region', 'key', 'secret', 'logintoken'].forEach(k => q[k] = val(k));
+    go.disabled = true;
+    try {
+      if (kind.value === 'sftp' && !okPrint) {
+        showMsg('acc-panel-msg', 'Server wird angefragt …', true, true);
+        const d = await accApi(new URLSearchParams({...q, action:'storage_check', password:'', logintoken:''}));
+        if (!d.ok) { showMsg('acc-panel-msg', d.error, false); return; }
+        document.getElementById('acc-panel-msg').innerHTML = '';
+        okPrint = d.fingerprints[0]; fp.innerHTML = '';
+        fp.appendChild(el('div', {class:'self-note', style:'margin:0 0 14px'}, [el('b', {text:'Ist das wirklich dein Server? '}), 'Vergleiche den Fingerabdruck mit der Angabe deines Anbieters. Einer davon muss dort stehen. Danach wird er festgehalten, ein fremder Server fällt dann auf.',
+          el('ul', {style:'margin:8px 0 0;padding-left:18px;font-family:monospace;font-size:12.5px;overflow-wrap:anywhere'}, d.fingerprints.map(x => el('li', {text:x})))]));
+        go.textContent = 'Fingerabdruck stimmt, prüfen und speichern'; return;
+      }
+      showMsg('acc-panel-msg', kind.value === 'jotta' && q.logintoken ? 'Anmeldung bei Jottacloud, danach Schreiben, Lesen und Löschen …' : 'Schreiben, Lesen und Löschen werden geprüft …', true, true);
+      const d = await accApi(new URLSearchParams({...q, action:'storage_save', acct:idx || '', fingerprint:okPrint}));
+      if (!d.ok) { showMsg('acc-panel-msg', d.error, false); return; }
+      document.getElementById('acc-panel').innerHTML = ''; await loadAccounts(); loadDashboard(true); nasStores = null;
+      showMsg('acc-msg', '✓ ' + q.name + ' ist verbunden. Unter „Ordner der NAS“ kannst du ihn als Ziel wählen. Hebe die Zugangsdaten zusätzlich außerhalb der NAS auf, im Notfall brauchst du sie zuerst.', true);
+    } catch(e) { showMsg('acc-panel-msg', 'Keine Verbindung zum Server.', false); }
+    finally { go.disabled = false; }
+  };
+  accPanel(a ? 'Online-Speicher bearbeiten: ' + a.name : 'Online-Speicher einrichten', [el('p', {class:'form-hint', style:'margin:0 0 14px', text:'Ziel für die Kopie außer Haus. Alles wird schon auf der NAS verschlüsselt, der Anbieter kann nichts lesen.'}),
+    el('div', {class:'form-row'}, [el('label', {for:'st-kind', text:'Art'}), kind]), f('name', 'Bezeichnung *', {type:'text', maxlength:'60', value:a ? a.name : '', placeholder:'z. B. Hetzner Storage Box'}), box, fp, go, el('div', {id:'acc-panel-msg'})]);
+  draw();
+}
+async function cloudConnect(provider, idx) {
+  const a = idx ? acctList.find(x => x.idx === idx) || ((dashOd || {}).accounts_info || []).find(x => x.idx === idx) : null;
+  if (isStorage(a)) { storageEdit(idx); return; }
+  const who = a ? a.login_email || a.name : '';
+  const label = (provider || (a && a.type === 'drive' ? 'google' : 'microsoft')) === 'google' ? 'Google' : 'Microsoft';
+  showTab('accounts');
+  accPanel(a ? 'Neu verbinden: ' + who : 'Schritt 2 von 3: Bei ' + label + ' anmelden', [el('div', {class:'form-hint', style:'font-size:14px', text:'Anmeldeseite wird geöffnet …'}), el('div', {id:'acc-panel-msg'})]);
+  const req = idx ? {acct:idx} : {provider};
+  let d;
+  try { d = await oauthPost('start', req); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  if (d.need_app) {
+    accPanel(label + ' einmalig einrichten', [
+      el('p', {style:'font-size:14px;line-height:1.6;margin-bottom:16px', text:'Bevor sich Konten per Klick verbinden lassen, braucht BackupsToNAS einmal eigene App-Daten von ' + label + '. Danach nie wieder.'}),
+      el('button', {class:'btn btn-primary', text:'Jetzt einrichten', onclick: async () => { showTab('settings'); await loadApps(); appOpen(d.need_app); document.getElementById('app-' + d.need_app).scrollIntoView({behavior:'smooth', block:'start'}); }})]);
+    return;
+  }
+  if (!d.ok) {
+    accPanel('Verbinden: ' + (who || label), [el('div', {class:'msg err', text:d.error || 'Fehler'}), el('button', {class:'btn btn-primary', text:'Noch einmal versuchen', style:'margin-top:14px', onclick:() => cloudConnect(provider, idx)})]);
+    return;
+  }
+  if (d.mode === 'auto') { location.href = d.url; return; }
+  // Ersatzweg: Das Dashboard laeuft unter einer Adresse, auf die der Anbieter nicht zurueckleiten kann (IP oder interner Name)
+  const inp = el('input', {id:'oauth-url', type:'text', autocomplete:'off', spellcheck:'false', placeholder:'http://localhost:53682/?code=…'});
+  const go = el('button', {class:'btn btn-primary', text:'Verbinden', onclick: async () => {
+    if (!inp.value.trim()) { showMsg('acc-panel-msg', 'Bitte zuerst die Adresse einfügen.', false); return; }
+    go.disabled = true; showMsg('acc-panel-msg', 'Konto wird verbunden …', true, true);
+    try {
+      const x = await oauthPost('finish', {url:inp.value});
+      if (x.ok) { await cloudDone(x); return; }
+      showMsg('acc-panel-msg', x.error || 'Fehler', false);
+    } catch(e) { showMsg('acc-panel-msg', 'Keine Verbindung zum Server.', false); }
+    go.disabled = false;
+  }});
+  accPanel(a ? 'Neu verbinden: ' + who : 'Schritt 2 von 3: Bei ' + label + ' anmelden', [
+    el('ol', {class:'steps'}, [
+      el('li', {}, [el('a', {class:'btn btn-secondary', href:d.url, target:'_blank', rel:'noopener noreferrer', style:'text-decoration:none;display:inline-block', text:'Bei ' + label + ' anmelden (neuer Tab)'})]),
+      el('li', {text:'Danach zeigt der Browser „Seite nicht erreichbar“. Das ist richtig so. Kopiere die ganze Adresse aus der Adresszeile.'}),
+      el('li', {}, [el('div', {class:'form-row'}, [el('label', {for:'oauth-url', text:'Adresse hier einfügen'}), inp])])]),
+    go, el('div', {id:'acc-panel-msg'}),
+    el('div', {class:'form-hint', style:'margin-top:16px', text:'Ohne Kopieren geht es, wenn das Dashboard einen eigenen Namen mit gültigem Zertifikat hat (Reverse-Proxy, BACKUP_PUBLIC_URL).'})]);
+}
+// Anmeldung gelungen: neue Konten zur Ordnerwahl, bekannte sind sofort fertig
+async function cloudDone(d) {
+  showTab('accounts');
+  await loadAccounts();
+  loadDashboard(true);
+  const acc = acctList.find(x => x.idx === d.idx);
+  if (d.created || (acc && acc.role !== 'store' && !acc.folders.length)) { await accOpenFolders(d.idx, d); return; }
+  document.getElementById('acc-panel').innerHTML = '';
+  showMsg('acc-msg', d.tested ? '✓ ' + d.email + ' ist wieder verbunden.' : d.email + ' ist angemeldet, der Zugriff schlug aber fehl: ' + d.test_msg, d.tested);
+}
+// Rueckkehr von der Anmeldeseite
+function cloudReturn() {
+  const h = location.hash;
+  if (h !== '#konten' && !h.startsWith('#konto=')) return;
+  history.replaceState(null, '', '/');
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem('btn-connected')); sessionStorage.removeItem('btn-connected'); } catch(e) {}
+  if (d && h === '#konto=' + d.idx) cloudDone(d); else showTab('accounts');
+}
+function accOpenEdit(idx) {
+  const a = acctList.find(x => x.idx === idx); if (!a) return;
+  if (isStorage(a)) { storageEdit(idx); return; }
+  const name = accField('acc-e-name', 'Anzeigename', {type:'text', value:a.name});
+  const login = accField('acc-e-login', 'Konto-E-Mail *', {type:'email', value:a.login_email});
+  const mail = accField('acc-e-mail', 'Report-Empfänger (optional)', {type:'email', value:a.email});
+  const target = accField('acc-e-target', 'Zielordner auf der NAS', {type:'text', value:a.target}, 'Ändern verschiebt keine vorhandenen Dateien. Remote-Name (' + a.remote + ') und Typ sind fest.');
+  const box = (id, on, t, h) => { const c = el('input', {type:'checkbox', id}); c.checked = on; return [c, el('label', {class:'optrow', for:id}, [c, el('span', {}, [el('b', {text:t}), el('small', {text:h})])])]; };
+  const [isSrc, rowSrc] = box('acc-e-src', a.role !== 'store', 'Wird auf die NAS gesichert', 'Die gewählten Ordner dieses Kontos werden auf die NAS kopiert.');
+  const [isStore, rowStore] = box('acc-e-store', a.role !== 'source', 'Ist Backup-Speicher der NAS', 'Ziel für Kopien der NAS. Der Ordner mit diesen Kopien wird nie zurückgesichert.');
+  const save = el('button', {class:'btn btn-primary', text:'Speichern', onclick: async () => {
+    if (!isSrc.checked && !isStore.checked) { showMsg('acc-panel-msg', 'Bitte mindestens eine Verwendung anhaken.', false); return; }
+    const d = await accApi(new URLSearchParams({action:'update', role: isSrc.checked && isStore.checked ? 'both' : isStore.checked ? 'store' : 'source', acct:String(idx), name:name.querySelector('input').value, login_email:login.querySelector('input').value, email:mail.querySelector('input').value, target:target.querySelector('input').value}));
+    showMsg('acc-panel-msg', d.ok ? 'Gespeichert ✓' : 'Fehler: ' + (d.error || ''), d.ok);
+    if (d.ok) { await loadAccounts(); loadDashboard(true); }
+  }});
+  accPanel('Konto bearbeiten: ' + (a.login_email || a.name), [name, login, mail, target, rowSrc, rowStore, save, el('div', {id:'acc-panel-msg'})]);
+}
+// ── Ordnerwahl je Konto ──
+let fSel = new Set(), fAll = [], fIdx = 0;
+async function accOpenFolders(idx, fresh) {
+  fIdx = idx; fAll = []; fSel = new Set();
+  const a = acctList.find(x => x.idx === idx); if (!a) return;
+  const grid = el('div', {class:'folder-grid', id:'acc-fgrid'}, [el('div', {style:'color:var(--muted2)', text:'Lade Ordner...'})]);
+  const count = el('span', {id:'acc-fcount', style:'font-size:12px;color:var(--muted2)'});
+  const filter = el('input', {type:'search', placeholder:'Filtern…', 'aria-label':'Ordner filtern', style:'max-width:220px', oninput: accRenderFolders});
+  const rAll = el('input', {type:'radio', name:'acc-fmode', id:'acc-fm-all'}), rSel = el('input', {type:'radio', name:'acc-fmode', id:'acc-fm-sel'});
+  const some = el('div', {id:'acc-fsome'}, [el('div', {class:'sel-actions'}, [
+    el('button', {class:'btn btn-secondary', text:'Alle sichtbaren', onclick:() => { accVisibleFolders().forEach(f => { if (f.ok) fSel.add(f.name); }); accRenderFolders(); }}),
+    el('button', {class:'btn btn-secondary', text:'Keine', onclick:() => { fSel = new Set(); accRenderFolders(); }}), filter, count]), grid]);
+  const sync = () => { some.hidden = !rSel.checked; };
+  rAll.onchange = rSel.onchange = sync;
+  (a.all ? rAll : rSel).checked = true; sync();
+  const save = el('button', {class:'btn btn-primary', text: fresh ? 'Fertig, jetzt sichern' : 'Speichern', onclick: async () => {
+    if (rSel.checked && !fSel.size) { showMsg('acc-panel-msg', 'Bitte mindestens einen Ordner anhaken.', false); return; }
+    save.disabled = true;
+    try {
+      const p = new URLSearchParams({action:'set_folders', acct:String(idx)});
+      if (rAll.checked) p.append('all', '1'); else fSel.forEach(f => p.append('folder', f));
+      const d = await accApi(p);
+      if (!d.ok) { showMsg('acc-panel-msg', 'Fehler: ' + (d.error || ''), false); return; }
+      await loadAccounts();
+      if (fresh) { document.getElementById('acc-panel').innerHTML = ''; showTab('sources'); await runModule('acct', idx); return; }
+      showMsg('acc-panel-msg', 'Gespeichert ✓', true); loadDashboard(true);
+    } catch(e) { showMsg('acc-panel-msg', 'Keine Verbindung zum Server.', false); }
+    finally { save.disabled = false; }
+  }});
+  const opt = (r, t, h) => el('label', {class:'optrow', for:r.id}, [r, el('span', {}, [el('b', {text:t}), el('small', {text:h})])]);
+  const kids = [];
+  if (fresh) {
+    const big = fresh.used && fresh.free && fresh.used > fresh.free * 0.9;
+    kids.push(el('p', {style:'font-size:14px;margin-bottom:14px', text:'✓ ' + fresh.email + ' ist verbunden.' + (fresh.used ? ' Das Konto belegt ' + fmtBytes(fresh.used) + ', auf der NAS sind ' + fmtBytes(fresh.free) + ' frei.' : '')}));
+    if (!fresh.tested) kids.push(el('div', {class:'msg err', style:'margin-bottom:14px', text:'Der erste Zugriff schlug fehl: ' + fresh.test_msg}));
+    if (big) kids.push(el('div', {class:'msg err', style:'margin-bottom:14px', text:'Der Platz auf der NAS reicht für alles nicht sicher aus. Bitte nur einzelne Ordner wählen.'}));
+  }
+  kids.push(opt(rAll, 'Alles, auch künftige Ordner', 'Empfohlen. Neue Ordner werden automatisch mitgesichert.'), opt(rSel, 'Nur ausgewählte Ordner', 'Kommt ein neuer Ordner dazu, steht das im Bericht.'),
+    some, el('div', {style:'margin-top:16px'}, [save]), el('div', {id:'acc-panel-msg'}));
+  accPanel(fresh ? 'Schritt 3 von 3: Was soll gesichert werden?' : 'Ordner wählen: ' + (a.login_email || a.name), kids);
+  const d = await accApi(new URLSearchParams({action:'folders', acct:String(idx)}));
+  if (!d.ok) { grid.innerHTML = ''; grid.appendChild(el('div', {style:'color:#f87171;font-size:13px', text:d.error || 'Fehler'})); return; }
+  fAll = d.folders; fSel = new Set(d.selected);
+  accRenderFolders();
+}
+function accVisibleFolders() {
+  const q = ((document.querySelector('#acc-panel input[type=search]') || {}).value || '').trim().toLowerCase();
+  return fAll.filter(f => !q || f.name.toLowerCase().includes(q));
+}
+function accRenderFolders() {
+  const grid = document.getElementById('acc-fgrid'); if (!grid) return;
+  grid.innerHTML = '';
+  const list = accVisibleFolders();
+  if (!fAll.length) grid.appendChild(el('div', {style:'color:var(--muted2);font-size:13px', text:'Keine Ordner gefunden.'}));
+  list.forEach((f, i) => {
+    const id = 'acc-fc-' + i;
+    const cb = el('input', {type:'checkbox', id}); cb.checked = fSel.has(f.name); cb.disabled = !f.ok;
+    cb.onchange = () => { if (cb.checked) fSel.add(f.name); else fSel.delete(f.name); accRenderFolders(); };
+    const lb = el('label', {for:id, text:f.name + (f.store ? ' (Kopien der NAS, ausgenommen)' : ''), title: f.store ? 'Wird nie zurückgesichert' : f.ok ? f.name : 'Name enthält Sonderzeichen und wird nicht unterstützt'});
+    const item = el('div', {class:'folder-item'}, [cb, lb]);
+    item.onclick = e => { if (e.target === item && f.ok) { cb.checked = !cb.checked; cb.onchange(); } };
+    grid.appendChild(item);
+  });
+  document.getElementById('acc-fcount').textContent = fSel.size + ' von ' + fAll.length + ' gewählt';
+}
+// ── Ordner der NAS: durchblaettern und auswaehlen ──
+// Regel wie auf dem Server: Es gilt der naechste Eintrag nach oben (gewaehlt oder abgewaehlt).
+let nas = null, nasInc = new Set(), nasExc = new Set(), nasPath = '', nasSize = {}, nasDirs = {}, nasOpen = new Set(), nasStores = null, nasTimer = null, nasDirty = false, nasReq = 0;
+const nasUp = r => r.includes('/') ? r.slice(0, r.lastIndexOf('/')) : '';
+const nasGet = async q => (await fetch('/cgi-bin/nas-folders.py?' + new URLSearchParams(q))).json();
+function nasSel(r) { for (; r; r = nasUp(r)) { if (nasInc.has(r)) return true; if (nasExc.has(r)) return false; } return false; }
+function nasPart(r) { const on = nasSel(r), p = r + '/'; return [...(on ? nasExc : nasInc)].some(x => x.startsWith(p)); }
+function nasToggle(r, on) {
+  [nasInc, nasExc].forEach(set => [...set].forEach(x => { if (x === r || x.startsWith(r + '/')) set.delete(x); }));
+  if (on !== nasSel(nasUp(r))) (on ? nasInc : nasExc).add(r);
+  nasDirty = true; nasDraw();
+}
+async function loadNas() {
+  clearTimeout(nasTimer);
+  let d;
+  try { d = await nasGet({action:'summary'}); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  const off = document.getElementById('nas-off'), on = document.getElementById('nas-on');
+  off.innerHTML = ''; off.hidden = d.ok && d.available; on.hidden = !off.hidden;
+  if (!d.ok) { off.appendChild(el('div', {class:'msg err', text:d.error})); return; }
+  if (!d.available) {
+    off.appendChild(el('h3', {text:'Ordner der NAS'}));
+    if (d.reason !== 'user') { off.appendChild(el('p', {style:'font-size:14px;line-height:1.6;margin:0', text:'Es sind keine Freigaben eingebunden. Bitte die aktuelle Version auf der NAS neu einspielen.'})); return; }
+    off.appendChild(el('p', {style:'font-size:14px;line-height:1.6;margin:0 0 12px', text:'Zum Lesen braucht BackupsToNAS einen eigenen Dienstbenutzer auf der NAS. Er darf alles lesen, aber nichts ändern, und meldet sich nirgends an. Administratoren sind dafür nicht erlaubt.'}));
+    off.appendChild(el('ol', {class:'steps', style:'margin:0'}, ['Wer: Administrator der NAS. Wo: QTS-Oberfläche → „Systemsteuerung“ → „Berechtigung“ → „Benutzer“ → „Erstellen“.', 'Benutzername: backup-leser. Ein langes Zufallspasswort setzen, das Programm braucht es nicht.', 'Gruppe: nur „everyone“, nicht „administrators“.', 'Freigabeordner: bei allen „RO“ (nur lesen). Anwendungen: alle verweigern.', 'Danach BackupsToNAS neu einspielen, damit der Benutzer erkannt wird.'].map(t => el('li', {text:t}))));
+    return;
+  }
+  const first = !nas; nas = d;
+  if (!nasDirty) { nasInc = new Set(d.selection.include); nasExc = new Set(d.selection.exclude); }
+  Object.assign(nasSize, d.sizes);
+  d.suggest.forEach(s => { if (s.bytes != null) nasSize[s.rel] = s.bytes; });
+  if (!d.measured && !d.running) { fetch('/cgi-bin/nas-folders.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'action=scan'}).catch(() => {}); nas.running = true; }
+  if (!nasDirs['']) await nasFetch('');
+  if (first || !nasStores) nasLoadStores();
+  await nasFetch(nasPath); nasDraw();
+  if (nas.running && document.getElementById('tab-nas').classList.contains('active')) nasTimer = setTimeout(loadNas, 6000);
+}
+async function nasFetch(p) {
+  let d;
+  try { d = await nasGet({action:'list', path:p}); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  nasDirs[p] = d;
+  (d.dirs || []).forEach(x => { if (x.bytes != null) nasSize[x.rel] = x.bytes; });
+  return d;
+}
+async function nasLoadStores() {
+  const sel = document.getElementById('nas-dest');
+  sel.innerHTML = ''; sel.appendChild(el('option', {value:'', text:'Freier Platz wird abgefragt …'}));
+  let d;
+  try { d = await nasGet({action:'store'}); } catch(e) { d = {ok:false}; }
+  nasStores = d.ok ? d.stores : null;
+  sel.innerHTML = '';
+  if (!nasStores || !nasStores.length) sel.appendChild(el('option', {value:'', text:nasStores ? 'Kein Backup-Speicher eingerichtet (Konto → Bearbeiten)' : 'Nicht abrufbar'}));
+  (nasStores || []).forEach(x => sel.appendChild(el('option', {value:x.remote, text:x.name + (x.error ? ' (' + x.error + ')' : '')})));
+  if (nas.selection.account && [...sel.options].some(o => o.value === nas.selection.account)) sel.value = nas.selection.account;
+  nasBar();
+}
+async function nasGo(p) {
+  nasPath = p; const req = ++nasReq;
+  for (let x = p; x; x = nasUp(x)) nasOpen.add(x);
+  if (!nasDirs[p]) { document.getElementById('nas-rows').textContent = 'Lade …'; await nasFetch(p); }
+  if (req === nasReq) { nasDraw(); document.querySelector('.nas-list').scrollTop = 0; }
+}
+function nasDraw() {
+  // Empfehlungen
+  const sg = document.getElementById('nas-suggest'); sg.innerHTML = '';
+  if (nas.suggest.length) sg.appendChild(el('div', {class:'self-note'}, [el('b', {text:'Empfohlen, weil es das nur auf der NAS gibt: '}), ...nas.suggest.map(x => {
+    const c = el('input', {type:'checkbox', style:'width:auto;margin:0 6px 0 0;vertical-align:-2px;accent-color:#60a5fa'}); c.checked = nasSel(x.rel); c.onchange = () => nasToggle(x.rel, c.checked);
+    return el('label', {style:'display:inline-block;margin:6px 16px 0 0;color:var(--text);cursor:pointer', title:x.text}, [c, x.rel + (nasSize[x.rel] != null ? ' (' + fmtBytes(nasSize[x.rel]) + ')' : '')]);
+  })]));
+  // Baum
+  const tree = document.getElementById('nas-tree'); tree.innerHTML = '';
+  const branch = (p, lvl) => ((nasDirs[p] || {}).dirs || []).filter(x => x.ok).forEach(x => {
+    const open = nasOpen.has(x.rel), known = nasDirs[x.rel], leaf = known && !(known.dirs || []).length;
+    tree.appendChild(el('button', {class: x.rel === nasPath ? 'cur' : '', role:'treeitem', 'aria-expanded':String(open), style:'padding-left:' + (10 + lvl * 14) + 'px', onclick: () => { if (open && x.rel === nasPath) { nasOpen.delete(x.rel); nasDraw(); } else nasGo(x.rel); }}, [
+      el('span', {class:'tw', text: leaf ? '' : open ? '▾' : '▸'}), el('span', {text:(nasSel(x.rel) ? '☑ ' : nasPart(x.rel) ? '◪ ' : '') + x.name})]));
+    if (open) branch(x.rel, lvl + 1);
+  });
+  branch('', 0);
+  // Pfad und Inhalt
+  const path = document.getElementById('nas-path'); path.innerHTML = '';
+  path.appendChild(el('button', {text:'NAS', onclick:() => nasGo('')}));
+  nasPath.split('/').filter(Boolean).forEach((n, i, all) => { path.appendChild(document.createTextNode(' / ')); path.appendChild(i < all.length - 1 ? el('button', {text:n, onclick:() => nasGo(all.slice(0, i + 1).join('/'))}) : el('b', {text:n})); });
+  const rows = document.getElementById('nas-rows'), d = nasDirs[nasPath] || {}; rows.innerHTML = '';
+  if (!d.ok) { rows.appendChild(el('div', {class:'nas-row'}, [el('span'), el('small', {class:'err', text:d.error || 'Nicht lesbar.'})])); }
+  (d.dirs || []).forEach((x, i) => {
+    const c = el('input', {type:'checkbox', 'aria-label':x.name + ' auswählen'}); c.disabled = !x.ok; c.checked = x.ok && nasSel(x.rel); c.indeterminate = x.ok && !c.checked && nasPart(x.rel); c.onchange = () => nasToggle(x.rel, c.checked);
+    const info = [];
+    if (!x.ok) info.push(el('small', {text:'Der Name enthält Zeichen, die nicht einzeln wählbar sind. Über den Ordner darüber wird er mitgesichert.'}));
+    if (x.ok && c.checked && nasPart(x.rel)) info.push(el('small', {text:'Einzelne Unterordner sind abgewählt'}));
+    if (x.hint) info.push(el('small', {class:x.hint.kind, text:x.hint.text}));
+    if (x.errors) info.push(el('small', {class:'err', text:x.errors + (x.errors === 1 ? ' Eintrag ließ' : ' Einträge ließen') + ' sich nicht lesen. Ordner öffnen, um zu sehen, was fehlt'}));
+    rows.appendChild(el('div', {class:'nas-row'}, [c, el('span', {}, [x.ok ? el('button', {class:'nm', text:'📁 ' + x.name, onclick:() => nasGo(x.rel)}) : el('span', {text:'📁 ' + x.name}), ...info]),
+      el('span', {class:'num', text:x.bytes != null ? (x.bytes ? fmtBytes(x.bytes) : x.errors ? '?' : 'leer') : '…'}), el('span', {class:'num dt', text:x.mtime ? new Date(x.mtime * 1000).toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit', year:'numeric'}) : ''})]));
+  });
+  if (d.files) rows.appendChild(el('div', {class:'nas-row'}, [el('span'), el('span', {style:'color:var(--muted)', text:d.files + (d.files === 1 ? ' einzelne Datei, gehört' : ' einzelne Dateien, gehören') + ' zu diesem Ordner'}), el('span', {class:'num', text:fmtBytes(d.files_bytes)}), el('span', {class:'dt'})]));
+  if (d.ok && nasPath && !(d.dirs || []).length && !d.files) rows.appendChild(el('div', {class:'nas-row'}, [el('span'), el('span', {style:'color:var(--muted)', text:'Dieser Ordner ist leer.'})]));
+  const lk = d.locked ? d.locked.dirs.map(x => x + ' (ganzer Ordner)').concat(d.locked.files.map(x => x[0] + ' (' + x[1] + (x[1] === 1 ? ' Datei)' : ' Dateien)')), (d.locked.other || []).map(x => x[0] + ' (' + x[2] + (x[2] === 1 ? ' Lesefehler ' : ' Lesefehler, ') + x[1] + ')')) : [];
+  if (lk.length) rows.appendChild(el('div', {class:'nas-row'}, [el('span'), el('span', {}, [el('small', {class:'err', text:'Das ließ sich nicht lesen und kommt nicht mit in die Kopie. Bei Ordnern und Dateien ohne weiteren Zusatz fehlt backup-leser das Leserecht:'}), lockList(lk.slice(0, 200), lk.length)])]));
+  if (d.truncated) rows.appendChild(el('div', {class:'nas-row'}, [el('span'), el('small', {text:'Sehr viele Einträge, es wird nur ein Teil angezeigt.'})]));
+  const sc = document.getElementById('nas-scan'); sc.innerHTML = '';
+  if (nas.running) sc.textContent = 'Größen werden gemessen' + (nas.current ? ': ' + nas.current : '') + ' … Das kann beim ersten Mal einige Stunden dauern. Auswählen geht schon jetzt.';
+  else { sc.appendChild(document.createTextNode('Zuletzt gemessen: ' + (nas.updated || '—').slice(0, 16) + '. ')); sc.appendChild(el('button', {class:'backlink', style:'margin:0;padding:0;font-size:12px', text:'Neu messen', onclick: async () => { await fetch('/cgi-bin/nas-folders.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'action=scan'}); setTimeout(loadNas, 800); }})); }
+  nasBar();
+}
+function nasBar() {
+  let sum = 0; const open = [];
+  nasInc.forEach(x => { if (nasSize[x] == null) open.push(x); else sum += nasSize[x]; });
+  nasExc.forEach(x => { if (nasSize[x] == null) open.push(x); else sum -= nasSize[x]; });
+  sum = Math.max(0, sum);
+  const st = (nasStores || []).find(x => x.remote === document.getElementById('nas-dest').value), free = st && st.free != null ? st.free : null;
+  const txt = document.getElementById('nas-text'), fill = document.getElementById('nas-fill'), warn = document.getElementById('nas-warn');
+  txt.textContent = 'Gewählt: ' + (sum ? fmtBytes(sum) : nasInc.size ? 'noch unbekannt' : 'nichts') + (free != null ? ', frei am Ziel: ' + fmtBytes(free) : '') + (open.length ? '. ' + open.length + (open.length === 1 ? ' Eintrag ist' : ' Einträge sind') + ' noch nicht gemessen.' : '');
+  const pct = free ? sum / free * 100 : 0;
+  fill.style.width = Math.min(100, pct) + '%'; fill.className = pct > 90 ? 'full' : '';
+  warn.innerHTML = '';
+  const add = t => warn.appendChild(el('div', {class:'msg err', style:'margin-top:10px', text:t}));
+  if (free != null && pct > 100) add('Das passt nicht: Es fehlen ' + fmtBytes(sum - free) + '. Bitte Ordner abwählen.');
+  else if (free != null && pct > 90) add('Das wird knapp. Für ältere Stände und Zuwachs sollten mindestens 10 % frei bleiben.');
+  const mm = x => x.toLowerCase().startsWith('multimedia/');
+  if ([...nasExc].some(mm) || [...nasInc].some(mm)) add('Von „Multimedia“ ist nur ein Teil gewählt. Was fehlt, fehlt nach einer Rückholung auch in Immich oder Nextcloud.');
+  document.getElementById('nas-chosen').textContent = nasInc.size ? 'Auswahl: ' + [...nasInc].sort().join(', ') + (nasExc.size ? '. Ohne: ' + [...nasExc].sort().join(', ') : '') : 'Noch nichts gewählt.';
+}
+async function nasSave() {
+  const b = document.getElementById('nas-save'); b.disabled = true;
+  const p = new URLSearchParams({action:'save', account:document.getElementById('nas-dest').value});
+  nasInc.forEach(x => p.append('include', x)); nasExc.forEach(x => p.append('exclude', x));
+  try {
+    const d = await (await fetch('/cgi-bin/nas-folders.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:p.toString()})).json();
+    if (!d.ok) { showMsg('nas-msg', d.error, false); return; }
+    nasDirty = false; loadCopy(); showMsg('nas-msg', d.selection.include.length ? '✓ Auswahl gespeichert. Kopiert wird zur eingestellten Uhrzeit, oder oben mit „Jetzt starten“.' : '✓ Gespeichert, es ist nichts gewählt.', true);
+    await loadNas();
+  } catch(e) { showMsg('nas-msg', 'Keine Verbindung zum Server.', false); }
+  finally { b.disabled = false; }
+}
+
+// ── Kopie ausser Haus: Stand, Fortschritt, Steuerung ──
+let ccTimer = null, ccFilled = false;
+const ageDays = t => (Date.now() - new Date(String(t).replace(' ', 'T')).getTime()) / 864e5;
+const ccPost = async o => (await fetch('/cgi-bin/cloud-copy.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(o).toString()})).json();
+const fmtLeft = s => s == null ? '' : s < 5400 ? Math.max(1, Math.round(s / 60)) + ' Minuten' : s < 172800 ? Math.round(s / 3600) + ' Stunden' : (s / 86400).toFixed(1).replace('.', ',') + ' Tage';
+function ccText(c) {
+  const k = c.current || {};
+  if (!k.phase) return 'Wird gestartet …';
+  return (k.share ? k.share + ': ' : '') + k.phase + (k.total ? ', ' + fmtBytes(k.done) + ' von ' + fmtBytes(k.total) : '') + (k.left ? ', noch etwa ' + fmtLeft(k.left) : '');
+}
+function lockList(items, total) {
+  return el('details', {class:'lock'}, [el('summary', {text:'Zeigen, was fehlt (' + total + ')'}), el('ul', {}, items.map(t => el('li', {text:t}))),
+    total > items.length ? el('small', {text:'Gezeigt werden die ersten ' + items.length + '.'}) : ''].filter(Boolean));
+}
+async function loadCopy() {
+  clearTimeout(ccTimer);
+  let c;
+  try { c = await (await fetch('/cgi-bin/cloud-copy.py?action=status')).json(); } catch(e) { c = {ok:false}; }
+  const box = document.getElementById('cc-box');
+  if (!c.ok || !c.shares.length) { box.hidden = true; return; }
+  box.hidden = false; dashCopy = c;
+  const line = document.getElementById('cc-line'), k = c.current || {}, em = Object.entries(c.emergency)[0];
+  line.textContent = c.running ? 'Läuft gerade. Du kannst das Fenster schließen.' : c.paused ? 'Angehalten. Mit „Jetzt starten“ geht es dort weiter, wo es aufgehört hat.' : 'Nächster Lauf um ' + c.settings.time + ' Uhr.';
+  if (c.error) line.appendChild(el('span', {style:'color:var(--badge-err);display:block', text:c.error}));
+  if (em) line.appendChild(el('span', {style:'color:var(--muted)', text:' Notfallkopie: ' + em[1].slice(0, 16) + ' in ' + em[0] + '.'}));
+  document.getElementById('cc-prog').hidden = !c.running;
+  document.getElementById('cc-fill').style.width = (k.total ? Math.min(100, k.done / k.total * 100) : 0) + '%';
+  document.getElementById('cc-ptext').textContent = c.running ? ccText(c) : '';
+  document.getElementById('cc-start').disabled = c.running; document.getElementById('cc-pause').disabled = !c.running && c.paused;
+  const st = document.getElementById('cc-shares');
+  if (!st.contains(document.activeElement) && !st.querySelector('details[open]')) {
+    st.innerHTML = '';
+    c.shares.forEach(x => {
+      const state = x.status === 'error' ? 'err' : !x.last_ok ? 'nocopy' : ageDays(x.last_ok) > 3 ? 'old' : x.status === 'partial' ? 'part' : x.status === 'warn' ? 'note' : 'ok', [pc, pt] = DASH_LABEL[state];
+      const sel = el('select', {'aria-label':'Ziel für ' + x.share, style:'max-width:260px', onchange: async () => { const d = await ccPost({action:'dest', share:x.share, account:sel.value}); showMsg('cc-msg', d.ok ? '✓ Ziel geändert. Beim nächsten Lauf entsteht dort eine neue Kopie, die alte bleibt liegen.' : d.error, d.ok); sel.blur(); loadCopy(); }});
+      if (!c.stores.some(s => s.remote === x.dest)) sel.appendChild(el('option', {value:'', text:'Bitte wählen'}));
+      c.stores.forEach(s => sel.appendChild(el('option', {value:s.remote, text:s.name}))); sel.value = c.stores.some(s => s.remote === x.dest) ? x.dest : '';
+      st.appendChild(el('div', {class:'cc-row'}, [el('span', {class:'pill ' + pc, text:pt}),
+        el('span', {}, [el('b', {text:x.share}), el('small', {text: x.last_ok ? 'Kopie vom ' + x.last_ok.slice(0, 16) + (x.bytes ? ', ' + fmtBytes(x.bytes) + ', ' + x.snapshots + (x.snapshots === 1 ? ' Stand' : ' Stände') : '') + (x.sampled ? ', Rückholung geprüft' : '') : 'Noch keine Kopie'}), x.message ? el('small', {class: state === 'err' || state === 'part' ? 'err' : 'warn', text:x.message}) : '', (x.locked || []).length ? lockList(x.locked, x.unreadable) : ''].filter(Boolean)), sel]));
+    });
+  }
+  if (!ccFilled) { ccFilled = true; [['cc-time', 'time'], ['cc-nf', 'night_from'], ['cc-nt', 'night_to'], ['cc-nm', 'night_mbit'], ['cc-dm', 'day_mbit']].forEach(([i, n]) => { document.getElementById(i).value = c.settings[n]; }); }
+  if (document.getElementById('tab-nas').classList.contains('active')) ccTimer = setTimeout(loadCopy, c.running ? 4000 : 20000);
+}
+async function ccDo(action) {
+  if (action === 'start' && nasDirty && !confirm('Die geänderte Auswahl ist noch nicht gespeichert. Trotzdem mit der gespeicherten Auswahl starten?')) return;
+  let d; try { d = await ccPost({action}); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  showMsg('cc-msg', d.ok ? (action === 'start' ? '✓ Gestartet' : '✓ Wird angehalten') : d.error, d.ok); setTimeout(loadCopy, 1500);
+}
+async function ccSettings() {
+  const v = i => document.getElementById(i).value;
+  let d; try { d = await ccPost({action:'settings', time:v('cc-time'), night_from:v('cc-nf'), night_to:v('cc-nt'), night_mbit:v('cc-nm'), day_mbit:v('cc-dm')}); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  showMsg('cc-msg', d.ok ? '✓ Gespeichert' : d.error, d.ok); if (d.ok) { ccFilled = false; loadCopy(); }
+}
+// ── Sicherungen anderer Programme ──
+async function fwAdd() {
+  const v = i => document.getElementById(i).value;
+  let d; try { d = await ccPost({action:'folder_add', title:v('fw-title'), rel:v('fw-rel'), days:v('fw-days')}); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  showMsg('fw-msg', d.ok ? '✓ Wird beobachtet. Der erste Durchlauf kann bei vielen Fotos einige Minuten dauern.' : d.error, d.ok);
+  if (d.ok) { document.getElementById('fw-title').value = document.getElementById('fw-rel').value = ''; loadWatch(); setTimeout(loadWatch, 5000); }
+}
+async function loadWatch() {
+  const tb = document.getElementById('watch-rows');
+  let d; try { d = await (await fetch('/cgi-bin/cloud-copy.py?action=watch')).json(); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  tb.innerHTML = '';
+  if (d.ok) {
+    const sh = document.getElementById('watch-shares'); sh.innerHTML = ''; sh.hidden = !(d.new_shares.length || d.locked_shares.length);
+    if (!sh.hidden) sh.appendChild(el('h3', {text:'Freigaben, die noch nicht gesichert werden können'}));
+    if (d.new_shares.length) sh.appendChild(el('p', {style:'font-size:14px;line-height:1.6;margin:0 0 10px'}, [el('b', {text:d.new_shares.join(', ') + ': '}), 'neu angelegt und noch nicht eingebunden. Der Lesegruppe in QTS „RO“ geben, dann als Administrator der NAS in einer SSH-Sitzung im Ordner docker ausführen: ', el('code', {text:'sh nas-rebuild.sh --freigaben'})]));
+    if (d.locked_shares.length) sh.appendChild(el('p', {style:'font-size:14px;line-height:1.6;margin:0'}, [el('b', {text:d.locked_shares.join(', ') + ': '}), 'für backup-leser gesperrt. In QTS unter „Berechtigung“ → „Freigabeordner“ der Lesegruppe „RO“ geben.']));
+    const fl = document.getElementById('fw-list'); fl.innerHTML = '';
+    d.items.filter(x => x.kind === 'folder').forEach(x => fl.appendChild(el('div', {class:'cc-row'}, [el('span', {class:'pill ' + (x.state === 'ok' ? 'ok' : x.state === 'wait' ? 'off' : x.state === 'ignored' ? 'off' : 'err'), text:x.state === 'ok' ? 'OK' : x.state === 'wait' ? 'Wird geprüft' : x.state === 'ignored' ? 'Ausgeblendet' : 'Nichts Neues'}),
+      el('span', {}, [el('b', {text:x.title}), el('small', {text:x.source + ', Warnung nach ' + x.days + (x.days === 1 ? ' Tag' : ' Tagen') + (x.ts ? ', zuletzt ' + new Date(x.ts * 1000).toLocaleString('de-DE', {dateStyle:'medium', timeStyle:'short'}) : '')})]),
+      el('button', {class:'btn btn-secondary', text:'Entfernen', onclick: async () => { const r = await ccPost({action:'folder_drop', id:x.id.slice(7)}); if (!r.ok) showMsg('fw-msg', r.error, false); loadWatch(); }})])));
+    d.items = d.items.filter(x => x.kind !== 'folder');
+  }
+  if (!d.ok || !d.items.length) { tb.appendChild(el('tr', {}, [el('td', {colspan:'4', text: d.ok ? 'Auf der NAS wurden keine solchen Sicherungen gefunden.' : d.error})])); return; }
+  const rank = {missing:0, old:1, ok:2, ignored:3};
+  d.items.sort((a, b) => rank[a.state] - rank[b.state]).forEach(x => {
+    const [pc, pt] = {missing:['err', 'Fehlt'], old:['err', 'Veraltet'], ok:['ok', 'OK'], ignored:['off', 'Ausgeblendet']}[x.state];
+    const c = el('input', {type:'checkbox', 'aria-label':x.title + ' überwachen', style:'width:auto'}); c.checked = x.state !== 'ignored';
+    c.onchange = async () => { const r = await ccPost({action:'ignore', id:x.id, on:c.checked ? '0' : '1'}); if (!r.ok) showMsg('watch-msg', r.error, false); loadWatch(); };
+    tb.appendChild(el('tr', {}, [el('td', {}, [el('span', {class:'pill ' + pc, text:pt})]), el('td', {}, [el('b', {text:x.title}), el('div', {style:'font-size:12px;color:var(--muted)', text:x.source === 'dump' ? 'Proxmox, Ordner dump' : x.source})]),
+      el('td', {text:x.ts ? new Date(x.ts * 1000).toLocaleString('de-DE', {dateStyle:'medium', timeStyle:'short'}) : 'keine gefunden'}), el('td', {}, [c])]));
+  });
+  if (d.locked.length) showMsg('watch-msg', 'Für den Dienstbenutzer gesperrt, deshalb hier unvollständig: ' + d.locked.join(', ') + '.', false);
+}
+
+// ── BackupsToNAS selbst: Staende und Inhalt ansehen ──
+const SELF_FILES = {'backup.conf':'Konten und Einstellungen', 'rclone.conf':'Cloud-Anmeldungen', 'imap_vault.json':'Passwort-Tresor, zusätzlich verschlüsselt', 'git.env':'GitHub-Token', 'archive_keys.json':'Schlüssel des Archivs', 'oauth_apps.json':'App-Daten der Anbieter', 'id_backup':'SSH-Schlüssel', 'trusted_proxy':'Adresse des Proxys', 'nas_auswahl.json':'Auswahl der NAS-Ordner', 'web_auth.json':'früheres Dashboard-Login, nicht mehr benutzt', 'master_seen':'Merker: schon angemeldet', 'letztes_archiv':'Name des vorigen Containers'};
+const ROLE_TXT = {source:'wird gesichert', store:'Backup-Speicher', both:'wird gesichert und ist Backup-Speicher'};
+let selfReq = 0;
+function daysTxt(v) {
+  const n = {1:'Mo', 2:'Di', 3:'Mi', 4:'Do', 5:'Fr', 6:'Sa', 7:'So'}, d = (v || '').split(/\s+/).filter(Boolean).sort();
+  return d.length === 7 || !d.length ? 'täglich' : d.map(x => n[x] || x).join('/');
+}
+async function loadSelf() {
+  const sel = document.getElementById('self-sel'), box = document.getElementById('self-body');
+  sel.innerHTML = ''; sel.disabled = true; box.textContent = 'Lade Stände …';
+  let d;
+  try { d = await (await fetch('/cgi-bin/archive.py?action=snapshots')).json(); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  if (!d.ok || !d.snapshots.length) { box.textContent = d.ok ? 'Es gibt noch keinen Stand.' : d.error; return; }
+  d.snapshots.forEach((s, i) => sel.appendChild(el('option', {value:s.id, text:s.time.slice(0, 16).replace(/^(\d+)-(\d+)-(\d+)/, '$3.$2.$1') + ' Uhr' + (i ? '' : ' (neuester)')})));
+  sel.disabled = false;
+  selfShow();
+}
+async function selfShow() {
+  const box = document.getElementById('self-body'), req = ++selfReq;
+  box.textContent = 'Stand wird entschlüsselt und gelesen …';
+  let d;
+  try { d = await (await fetch('/cgi-bin/archive.py?action=content&sid=' + encodeURIComponent(document.getElementById('self-sel').value))).json(); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  if (req !== selfReq) return;  // inzwischen wurde ein anderer Stand gewaehlt
+  box.innerHTML = '';
+  if (!d.ok) { box.appendChild(el('div', {class:'msg err', text:d.error})); return; }
+  const yes = (v, t) => el('span', {class: v ? 'cred-ok' : 'cred-miss', text:(v ? '✓ ' : '✗ ') + t});
+  const table = (title, head, rows, none) => {
+    box.appendChild(el('h4', {class:'self-h', text:title}));
+    if (!rows.length) { box.appendChild(el('div', {class:'form-hint', style:'margin:0', text:none})); return; }
+    box.appendChild(el('div', {class:'tbl-wrap'}, [el('table', {class:'tbl'}, [el('thead', {}, [el('tr', {}, head.map(h => el('th', {text:h})))]),
+      el('tbody', {}, rows.map(r => el('tr', {}, r.map(c => el('td', {}, [c])))))])]));
+  };
+  if (d.only_then.length) box.appendChild(el('div', {class:'self-note', text:'In diesem Stand, heute nicht mehr eingerichtet: ' + d.only_then.join(', ') + '.'}));
+  if (d.only_now.length) box.appendChild(el('div', {class:'self-note', text:'Heute eingerichtet, in diesem Stand noch nicht: ' + d.only_now.join(', ') + '.' + (document.getElementById('self-sel').selectedIndex === 0 ? ' Kommt mit dem nächsten Lauf dazu.' : '')}));
+  if (!d.only_then.length && !d.only_now.length) box.appendChild(el('div', {class:'msg ok', style:'margin-bottom:10px', text:'✓ Enthält alle Konten, Postfächer und Repositories, die heute eingerichtet sind.'}));
+  table('Cloud-Konten', ['Konto', 'Anbieter', 'Ordner', 'Verwendung', 'Anmeldung'], d.accounts.map(a => [a.name, TYPE_LABEL[a.type] || a.type, a.role === 'store' ? '—' : a.all ? 'alle, auch künftige' : a.folders.join(', ') || 'keine', ROLE_TXT[a.role] || a.role, yes(a.linked, a.linked ? 'enthalten' : 'fehlt')]), 'Keine Cloud-Konten.');
+  table('E-Mail-Postfächer', ['Adresse', 'Aktiv', 'Passwort'], d.mailboxes.map(m => [m.address, m.enabled ? 'ja' : 'nein', yes(m.password, m.password ? 'enthalten' : 'fehlt')]), 'Keine Postfächer.');
+  table('GitHub-Repositories', ['Name', 'Adresse', 'Token'], d.repos.map(g => [g.name, g.url, yes(g.token, g.token ? 'enthalten' : 'keiner')]), 'Keine Repositories.');
+  const s = d.schedule, m = d.report;
+  table('Einstellungen', ['Was', 'Wert'], [['Zeitplan Cloud und Postfächer', daysTxt(s.cloud_days) + ' ' + (s.cloud_time || '02:00') + ' Uhr'], ['Zeitplan Git', daysTxt(s.git_days) + ' ' + (s.git_time || '21:00') + ' Uhr'],
+    ['Bericht an', m.to || 'nicht eingerichtet'], ['Mailserver', m.server || 'nicht eingerichtet'], ['Passwort des Mailservers', m.server || m.password ? yes(m.password, m.password ? 'enthalten' : 'fehlt') : '—'], ['Passwort-Tresor', yes(d.vault, d.vault ? 'enthalten' : 'fehlt')]], '');
+  box.appendChild(el('details', {style:'margin-top:20px'}, [el('summary', {style:'cursor:pointer;font-size:14px;color:var(--muted)', text:d.files.length + ' Dateien in diesem Stand'}),
+    el('div', {class:'tbl-wrap', style:'margin-top:10px'}, [el('table', {class:'tbl'}, [el('tbody', {}, d.files.map(f => el('tr', {}, [el('td', {text:f.name}), el('td', {text:SELF_FILES[f.name] || (f.name.startsWith('tls/') ? 'Zertifikat der Oberfläche' : f.name.startsWith('ordner_bekannt/') ? 'Bekannte Ordner eines Cloud-Kontos' : '')}), el('td', {text:fmtBytes(f.bytes)})])))])])]));
+}
+
+// ── Einstellungen: App-Daten der Anbieter ──
+let appInfo = null;
+async function loadApps() {
+  const box = document.getElementById('app-list');
+  try { appInfo = await (await fetch('/api/oauth/apps')).json(); } catch(e) { box.textContent = 'Fehler beim Laden.'; return; }
+  box.innerHTML = '';
+  Object.entries(appInfo.apps).forEach(([p, a]) => {
+    const left = a.expires ? Math.round((new Date(a.expires) - Date.now()) / 864e5) : null;
+    const [pc, pt] = !a.ready ? ['off', 'Fehlt'] : left !== null && left <= 0 ? ['err', 'Abgelaufen'] : left !== null && left <= 30 ? ['warn', 'Läuft bald ab'] : ['ok', 'Eingerichtet'];
+    const kids = [el('div', {class:'mod-head'}, [el('span', {class:'mod-title', text:a.label}), el('span', {class:'pill ' + pc, text:pt})])];
+    if (a.ready) kids.push(el('dl', {}, [el('dt', {text:'App-ID'}), el('dd', {text:a.client_id, style:'overflow-wrap:anywhere'}), el('dt', {text:'Geheimnis gültig bis'}), el('dd', {text:a.expires ? a.expires.split('-').reverse().join('.') : 'ohne Ablauf'})]));
+    kids.push(el('div', {class:'mod-actions'}, [el('button', {class:'btn ' + (a.ready ? 'btn-secondary' : 'btn-primary'), text:a.ready ? 'Geheimnis erneuern' : 'Einrichten', onclick:() => appOpen(p)})]));
+    kids.push(el('div', {id:'app-form-' + p}));
+    box.appendChild(el('div', {class:'mod', id:'app-' + p}, kids));
+  });
+}
+function appOpen(p) {
+  const box = document.getElementById('app-form-' + p), dash = location.origin; box.innerHTML = '';
+  const send = async (cid, sec, exp) => {
+    showMsg('app-msg-' + p, 'Wird geprüft …', true, true);
+    try {
+      const d = await oauthPost('app', {provider:p, client_id:cid, client_secret:sec, expires:exp || ''});
+      if (!d.ok) { showMsg('app-msg-' + p, d.error || 'Fehler', false); return; }
+      await loadApps();
+      const m = document.getElementById('app-form-' + p); m.id = 'app-done-' + p;
+      showMsg(m.id, '✓ Gespeichert.' + (d.renewed ? ' ' + d.renewed + (d.renewed === 1 ? ' Konto nutzt' : ' Konten nutzen') + ' ab jetzt das neue Geheimnis.' : ''), true);
+    } catch(e) { showMsg('app-msg-' + p, 'Keine Verbindung zum Server.', false); }
+  };
+  const li = (...k) => el('li', {}, k), lines = [];
+  if (p === 'microsoft') {
+    const inp = el('input', {id:'app-paste', type:'password', autocomplete:'off'});
+    const copy = el('button', {class:'btn btn-secondary', text:'PowerShell-Block kopieren', onclick: async () => {
+      try {
+        const t = await (await fetch('/static/tools/New-BackupApp.ps1')).text();
+        const ok = await copyText(t.replace(/^\uFEFF/, '').replace("'https://backup.example.com'", "'" + (appInfo.auto ? dash : 'https://backup.example.com') + "'"));
+        copy.textContent = ok ? '✓ Kopiert' : 'Kopieren nicht möglich';
+      } catch(e) { copy.textContent = 'Kopieren nicht möglich'; }
+    }});
+    lines.push(li('Wer: Globaler Administrator deines Microsoft-365-Mandanten. Wo: Windows-PC, „Windows PowerShell ISE“, neues Skriptfenster.'),
+      li(copy), li('In der ISE einfügen und mit F5 starten. Es öffnet sich eine Microsoft-Anmeldung. Danach liegt alles in der Zwischenablage.'),
+      li(el('div', {class:'form-row'}, [el('label', {for:'app-paste', text:'Hier einfügen (Strg+V)'}), inp])));
+    inp.oninput = () => {
+      const m = inp.value.trim().match(/^BTN-MS;([0-9a-fA-F-]{36});([A-Za-z0-9._~-]{8,200});(\d{4}-\d\d-\d\d)$/);
+      if (m) { inp.value = ''; send(m[1], m[2], m[3]); } else if (inp.value) showMsg('app-msg-' + p, 'Das ist nicht die Ausgabe des PowerShell-Blocks (sie beginnt mit BTN-MS).', false);
+    };
+  } else {
+    const file = el('input', {id:'app-json', type:'file', accept:'.json,application/json'});
+    lines.push(li('Wer: Besitzer des Google-Projekts. Wo: Browser, ', el('a', {href:'https://console.cloud.google.com/auth/clients', target:'_blank', rel:'noopener noreferrer', style:'color:#60a5fa', text:'console.cloud.google.com → Clients'}), '. Dein vorhandenes Projekt auswählen.'),
+      li('„Zielgruppe“: Status auf „In Produktion“ stellen, sonst läuft jede Anmeldung nach 7 Tagen ab. „Google Drive API“ muss aktiviert sein.'),
+      li('„Client erstellen“, Typ „Webanwendung“. Als autorisierte Weiterleitungs-URIs eintragen:', el('div', {class:'codebox', text:[...new Set(appInfo.redirects)].join('\n'), style:'white-space:pre-wrap'})),
+      li('Im Fenster nach dem Erstellen „JSON herunterladen“ wählen. Google zeigt das Geheimnis nur dieses eine Mal.'),
+      li(el('div', {class:'form-row'}, [el('label', {for:'app-json', text:'JSON-Datei hier auswählen, danach vom PC löschen'}), file])));
+    file.onchange = async () => {
+      let w = null;
+      try { w = JSON.parse(await file.files[0].text()).web; } catch(e) {}
+      file.value = '';
+      if (!w || !w.client_id || !w.client_secret) { showMsg('app-msg-' + p, 'Das ist keine Client-Datei vom Typ „Webanwendung“.', false); return; }
+      const miss = appInfo.redirects.filter(r => !(w.redirect_uris || []).includes(r));
+      if (miss.length) { showMsg('app-msg-' + p, 'In diesem Client fehlt die Weiterleitungs-URI ' + miss[0] + '. Bitte ergänzen und die Datei neu herunterladen.', false); return; }
+      send(w.client_id, w.client_secret, '');
+    };
+  }
+  box.appendChild(el('ol', {class:'steps', style:'margin-top:14px'}, lines));
+  box.appendChild(el('div', {id:'app-msg-' + p}));
+}
+
+async function loadConfig() {
+  try {
+    const r = await fetch('/cgi-bin/config.py');
+    const d = await r.json();
+    const g = d.global || {};
+    const a = (d.accounts && d.accounts[0]) || {};
+    document.getElementById('cfg-time').value = g.BACKUP_TIME || '';
+    document.getElementById('cfg-admin-email').value = g.ADMIN_EMAIL || '';
+    document.getElementById('cfg-smtp-host').value = g.SMTP_HOST || '';
+    document.getElementById('cfg-smtp-port').value = g.SMTP_PORT || '587';
+    document.getElementById('cfg-smtp-user').value = g.SMTP_USER || '';
+    document.getElementById('cfg-smtp-pass').value = '';
+    document.getElementById('cfg-smtp-pass').placeholder = g.SMTP_PASS_SET ? 'gespeichert (leer = unverändert)' : 'App-Passwort';
+    document.getElementById('cfg-email-onerror').checked = (g.EMAIL_ON_ERROR === '1');
+    setSelectedDays(g.BACKUP_DAYS || '1 2 3 4 5 6 7');
+    document.getElementById('cfg-logmax').value = g.LOG_MAX_MB || '50';
+  } catch(e) {}
+}
+
+async function saveConfig() {
+  const params = new URLSearchParams({
+    BACKUP_TIME: document.getElementById('cfg-time').value,
+
+    ADMIN_EMAIL: document.getElementById('cfg-admin-email').value,
+    SMTP_HOST: document.getElementById('cfg-smtp-host').value,
+    SMTP_PORT: document.getElementById('cfg-smtp-port').value || '587',
+    SMTP_USER: document.getElementById('cfg-smtp-user').value,
+    SMTP_PASS: document.getElementById('cfg-smtp-pass').value,
+    EMAIL_ON_ERROR: document.getElementById('cfg-email-onerror').checked ? '1' : '0',
+    BACKUP_DAYS: getSelectedDays() || '1 2 3 4 5 6 7',
+    LOG_MAX_MB: document.getElementById('cfg-logmax').value || '50'
+  });
+  try {
+    const r = await fetch('/cgi-bin/config.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:params.toString()});
+    const d = await r.json();
+    showMsg('cfg-msg', d.ok ? 'Gespeichert ✓' : 'Fehler: ' + (d.error||''), d.ok);
+  } catch(e) { showMsg('cfg-msg', 'Fehler: ' + e, false); }
+}
+
+
+
+
+async function clearLog() {
+  if (!confirm('Backup-Log wirklich leeren?')) return;
+  const btn = document.getElementById('btn-clearlog');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/cgi-bin/status.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'action=clear_log'});
+    const d = await r.json();
+    if (d.ok) { document.getElementById('log-box').textContent = 'Log geleert.'; }
+    else { alert('Fehler: ' + (d.error||'')); }
+  } catch(e) { alert('Fehler: ' + e); }
+  btn.disabled = false;
+}
+
+async function runModule(kind, idx) {
+  const id = kind === 'git' ? 'git' : kind === 'nas' ? 'nas' : kind === 'self' ? 'self' : kind === 'imap' ? 'imap' : 'acct:' + idx;
+  document.getElementById('run-msg').innerHTML = '';
+  const cur = kind === 'git' ? dashGit : kind === 'self' ? (((dashSelf || {}).archives || {}).self || {}) : kind === 'imap' ? {last_run: (dashImap || {}).finished} : kind === 'nas' ? {last_run: (((dashCopy || {}).shares || [])[0] || {}).last_run} : (((dashOd || {}).accounts_info || []).find(x => x.idx === idx) || {});
+  dashStarting[id] = {t: Date.now(), last: (cur && (cur.last_run || cur.finished)) || ''}; renderDash();
+  try {
+    const url = kind === 'git' ? '/cgi-bin/run-git.py' : kind === 'self' ? '/cgi-bin/archive.py' : kind === 'imap' ? '/cgi-bin/imap.py' : kind === 'nas' ? '/cgi-bin/cloud-copy.py' : '/cgi-bin/run-now.py';
+    const body = kind === 'git' ? '' : kind === 'nas' ? 'action=start' : (kind === 'self' || kind === 'imap') ? 'action=run' : 'acct=' + encodeURIComponent(idx);
+    const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body});
+    const d = await r.json();
+    if (d.ok) { showMsg('run-msg', '✓ ' + (kind === 'git' ? 'Git-Sicherung' : kind === 'self' ? 'Eigensicherung' : kind === 'imap' ? 'IMAP-Sicherung' : kind === 'nas' ? 'Kopie außer Haus' : 'Sicherung') + ' gestartet', true); }
+    else { delete dashStarting[id]; showMsg('run-msg', 'Fehler: ' + (d.error || ''), false); }
+  } catch(e) { delete dashStarting[id]; showMsg('run-msg', 'Fehler: ' + e, false); }
+  setTimeout(() => loadDashboard(true), 1500);
+}
+
+async function sendTestMail() {
+  const btn = document.getElementById('btn-testmail');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Sende...';
+  try {
+    const r = await fetch('/cgi-bin/test-mail.py', {method:'POST'});
+    const d = await r.json();
+    showMsg('testmail-msg', d.ok ? '✓ Test-E-Mail gesendet' : 'Fehler: ' + (d.error||''), d.ok);
+  } catch(e) { showMsg('testmail-msg', 'Fehler: ' + e, false); }
+  btn.disabled = false; btn.textContent = 'Test-E-Mail senden';
+}
+
+let rsReady = false, rsTimer = null, rsPrev = null, rsTokens = {};
+async function rsApi(params) {
+  const r = await fetch('/cgi-bin/restore-git.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:params.toString()});
+  return r.json();
+}
+async function rsInit() {
+  if (rsReady) { rsPoll(); return; }
+  try {
+    const d = await rsApi(new URLSearchParams({action:'repos'}));
+    const sel = document.getElementById('rs-repo');
+    sel.innerHTML = '<option value="">– wählen –</option>' + (d.repos||[]).map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+    rsReady = true;
+    rsTokens = d.tokens || {};
+    rsPoll();
+  } catch(e) { showMsg('rs-msg', 'Fehler: ' + e, false); }
+}
+function rsReset() { rsPrev = null; document.getElementById('rs-btn-run').disabled = true; document.getElementById('rs-result').innerHTML = ''; }
+async function rsRepoChange() {
+  rsReset();
+  const repo = document.getElementById('rs-repo').value;
+  document.getElementById('rs-refs').innerHTML = '<tr><td colspan="5" style="color:var(--muted2)">Zuerst Repository und Datum wählen.</td></tr>';
+  const sel = document.getElementById('rs-date');
+  sel.innerHTML = '';
+  if (!repo) return;
+  if (!rsTokens[repo]) showMsg('rs-msg', 'Für dieses Repo ist kein GitHub-Token hinterlegt: „Zurück zu GitHub“ ist nicht möglich, die Arbeitskopie schon.', false);
+  const d = await rsApi(new URLSearchParams({action:'dates', repo}));
+  if (!d.dates || !d.dates.length) { sel.innerHTML = '<option value="">keine Sicherung vorhanden</option>'; return; }
+  sel.innerHTML = '<option value="">– wählen –</option>' + d.dates.map(x => '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>').join('');
+}
+async function rsDateChange() {
+  rsReset();
+  const repo = document.getElementById('rs-repo').value, date = document.getElementById('rs-date').value;
+  const tb = document.getElementById('rs-refs');
+  if (!repo || !date) return;
+  tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted2)">Lade...</td></tr>';
+  const d = await rsApi(new URLSearchParams({action:'refs', repo, date}));
+  if (!d.ok) { tb.innerHTML = ''; showMsg('rs-msg', d.error || 'Fehler', false); return; }
+  tb.innerHTML = d.refs.map(r => '<tr><td><input type="checkbox" class="rs-chk" value="' + esc(r.ref) + '" onchange="rsReset()"></td><td>' + esc(r.kind) + '</td><td>' + esc(r.name) + '</td><td style="font-family:monospace">' + esc(r.hash) + '</td><td>' + esc((r.date ? r.date + ' · ' : '') + r.subject) + '</td></tr>').join('');
+}
+function rsParams(action) {
+  const p = new URLSearchParams({action, repo: document.getElementById('rs-repo').value, date: document.getElementById('rs-date').value});
+  document.querySelectorAll('.rs-chk:checked').forEach(c => p.append('ref', c.value));
+  return p;
+}
+function rsMode() { return document.querySelector('input[name=rs-mode]:checked').value; }
+async function rsPreview() {
+  rsReset();
+  const p = rsParams('preview');
+  if (!p.get('repo') || !p.get('date')) { showMsg('rs-msg', 'Bitte Repository und Datum wählen.', false); return; }
+  if (rsMode() === 'nas') { rsPrev = true; document.getElementById('rs-btn-run').disabled = false; showMsg('rs-msg', 'Es wird eine komplette Arbeitskopie angelegt. Bereit.', true); return; }
+  if (!p.getAll('ref').length) { showMsg('rs-msg', 'Bitte mindestens einen Branch oder Tag anhaken.', false); return; }
+  const btn = document.getElementById('rs-btn-preview'); btn.disabled = true;
+  try {
+    const d = await rsApi(p);
+    if (!d.ok) { showMsg('rs-msg', d.error || 'Fehler', false); return; }
+    document.getElementById('rs-result').innerHTML = d.items.map(i => '<tr><td>' + esc(i.ref.split('/').slice(2).join('/')) + '</td><td>' + esc(i.text) + '</td></tr>').join('');
+    rsPrev = true; document.getElementById('rs-btn-run').disabled = false;
+    showMsg('rs-msg', 'Vorschau fertig, es wurde nichts verändert.', true);
+  } catch(e) { showMsg('rs-msg', 'Fehler: ' + e, false); }
+  btn.disabled = false;
+}
+async function rsRun() {
+  if (!rsPrev) return;
+  const p = rsParams('run'), mode = rsMode(); p.append('mode', mode);
+  const txt = mode === 'github' ? p.getAll('ref').length + ' Eintrag/Einträge nach GitHub zurückschreiben (nichts wird überschrieben)?' : 'Komplette Arbeitskopie auf der NAS anlegen?';
+  if (!confirm(txt)) return;
+  document.getElementById('rs-btn-run').disabled = true;
+  const d = await rsApi(p);
+  if (!d.ok) { showMsg('rs-msg', d.error || 'Fehler', false); return; }
+  showMsg('rs-msg', 'Läuft...', true); rsPoll(true);
+}
+async function rsPoll(go) {
+  clearTimeout(rsTimer);
+  try {
+    const d = await rsApi(new URLSearchParams({action:'status'}));
+    const res = d.result || {}, lg = document.getElementById('rs-log');
+    if (d.log_tail && d.log_tail.length) { lg.style.display = 'block'; lg.textContent = d.log_tail.join('\n'); lg.scrollTop = lg.scrollHeight; }
+    if (res.items && (d.running || go)) {
+      const lab = {ok:'wiederhergestellt', copy:'als Kopie abgelegt', error:'FEHLER'};
+      document.getElementById('rs-result').innerHTML = res.items.map(i => '<tr><td>' + esc((i.ref||'').split('/').slice(2).join('/') || i.ref) + '</td><td>' + esc((lab[i.status]||i.status) + (i.status === 'copy' ? ': ' + (i.target||'') : '')) + '</td></tr>').join('');
+    }
+    if (d.running || (go && res.state === 'running')) { rsTimer = setTimeout(() => rsPoll(go), 2000); return; }
+    if (go && res.state) showMsg('rs-msg', res.state === 'ok' ? 'Fertig: ' + res.message : 'Fehler: ' + res.message, res.state === 'ok');
+  } catch(e) {}
+}
+
+function rsSource() {
+  const g = document.getElementById('rs-source').value === 'git';
+  document.getElementById('rs-git-wrap').style.display = g ? 'block' : 'none';
+  document.getElementById('rs-od-wrap').style.display = g ? 'none' : 'block';
+  if (g) { rsInit(); return; }
+  const src = document.getElementById('rs-source').value, n = src === 'nas';
+  if (src !== odSrc) {
+    // Cloud-Konten und NAS-Ordner teilen sich diese Ansicht: beim Wechsel alles zuruecksetzen
+    odSrc = src; odReady = false; clearTimeout(odTimer); odReset(); odClear();
+    document.getElementById('od-acct').innerHTML = document.getElementById('od-date').innerHTML = document.getElementById('od-msg').innerHTML = '';
+    document.getElementById('od-log').style.display = 'none';
+    document.getElementById('od-title').textContent = n ? 'Ordner der NAS zurückholen' : 'Cloud-Sicherung wiederherstellen';
+    document.getElementById('od-intro').textContent = n ? 'Holt Ordner und Dateien aus der verschlüsselten Kopie in der Cloud. Große Mengen dauern so lange, wie die Leitung braucht. Der Abruf der Liste dauert einige Sekunden.' : odIntro;
+    document.getElementById('od-lbl').textContent = n ? '1. Freigabe' : '1. Konto (E-Mail)';
+    document.getElementById('od-ziel').hidden = n; document.getElementById('od-nas-ziel').hidden = !n;
+  }
+  odInit();
+}
+const odIntro = document.getElementById('od-intro').textContent;
+let odSrc = 'onedrive', odSeq = 0;
+const odUnit = n => odSrc === 'nas' ? (n === 1 ? ' Eintrag, ' : ' Einträge (Dateien und Ordner), ') : ' Datei(en), ';
+let odReady = false, odTimer = null, odPrevOk = false;
+async function odApi(params) {
+  const r = await fetch(odSrc === 'nas' ? '/cgi-bin/nas-restore.py' : '/cgi-bin/restore-onedrive.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:params.toString()});
+  return r.json();
+}
+async function odInit() {
+  if (odReady) { odPoll(); return; }
+  const src = odSrc;
+  try {
+    const d = await odApi(new URLSearchParams({action:'accounts'}));
+    if (src !== odSrc) return;
+    const sel = document.getElementById('od-acct');
+    const list = (d.accounts || []).filter(a => !a.crypt);
+    sel.innerHTML = '<option value="">– wählen –</option>' + list.map(a => '<option value="' + esc(a.idx) + '">' + esc(a.label) + '</option>').join('');
+    if (!list.length) showMsg('od-msg', src === 'nas' ? 'Es gibt noch keine Kopie der NAS-Ordner in der Cloud.' : 'Kein Cloud-Konto gefunden. Bitte unter „Cloud-Konten“ ein Konto einrichten.', false);
+    if (list.length === 1) { sel.value = String(list[0].idx); odAcctChange(); }
+    odReady = true; odPoll();
+  } catch(e) { showMsg('od-msg', 'Fehler: ' + e, false); }
+}
+function odReset() { odPrevOk = false; document.getElementById('od-btn-run').disabled = true; document.getElementById('od-result').innerHTML = ''; }
+async function odAcctChange() {
+  odReset();
+  const acct = document.getElementById('od-acct').value, sel = document.getElementById('od-date');
+  sel.innerHTML = ''; odClear();
+  if (!acct) return;
+  const seq = ++odSeq;
+  sel.innerHTML = '<option value="">wird geladen …</option>';
+  let d;
+  try { d = await odApi(new URLSearchParams({action:'dates', acct})); } catch(e) { d = {ok:false, error:'Keine Verbindung zum Server.'}; }
+  if (seq !== odSeq || acct !== document.getElementById('od-acct').value) return;
+  sel.innerHTML = '';
+  if (!d.ok) { showMsg('od-msg', d.error || 'Fehler', false); return; }
+  if (!d.dates.length) { sel.innerHTML = '<option value="">noch kein Datumsstand vorhanden</option>'; return; }
+  sel.innerHTML = '<option value="">– wählen –</option>' + d.dates.map(x => '<option value="' + esc(x.key) + '">' + esc(x.label) + '</option>').join('');
+}
+const ODI_DIR = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#facc15" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const ODI_FILE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></svg>';
+let odPath = '', odEntries = [], odSelected = new Set();
+function odClear() {
+  odPath = ''; odEntries = []; odSelected = new Set();
+  document.getElementById('od-rows').innerHTML = '<tr><td colspan="4" style="color:var(--muted2)">Zuerst Konto und Datum wählen.</td></tr>';
+  document.getElementById('od-crumbs').innerHTML = ''; document.getElementById('od-filter').value = '';
+  odRenderSel();
+}
+function odAncestorSel(p) {
+  for (const q of odSelected) { if (p !== q && p.startsWith(q + '/')) return true; }
+  return false;
+}
+function odCrumbs() {
+  const c = document.getElementById('od-crumbs'); c.innerHTML = '';
+  const parts = odPath ? odPath.split('/') : [];
+  const add = (label, path, cur) => {
+    if (cur) { const sp = document.createElement('span'); sp.className = 'cur'; sp.textContent = label; c.appendChild(sp); return; }
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => odOpen(path); c.appendChild(b);
+  };
+  add(odSrc === 'nas' ? document.getElementById('od-acct').selectedOptions[0].textContent.replace(/ \(in .*/, '') : 'Konto', '', !parts.length);
+  parts.forEach((seg, i) => {
+    const sep = document.createElement('span'); sep.className = 'sep'; sep.textContent = '›'; c.appendChild(sep);
+    add(seg, parts.slice(0, i + 1).join('/'), i === parts.length - 1);
+  });
+}
+function odRenderList() {
+  const tb = document.getElementById('od-rows'), q = document.getElementById('od-filter').value.trim().toLowerCase();
+  const list = odEntries.filter(e => !q || e.name.toLowerCase().includes(q));
+  tb.innerHTML = '';
+  if (odPath) {
+    const tr = document.createElement('tr'); tr.innerHTML = '<td class="od-c"></td><td colspan="3"><div class="od-name dir"><button type="button">↑ Eine Ebene höher</button></div></td>';
+    tr.querySelector('button').onclick = () => odOpen(odPath.split('/').slice(0, -1).join('/'));
+    tb.appendChild(tr);
+  }
+  if (!list.length) { const tr = document.createElement('tr'); tr.innerHTML = '<td colspan="4" style="color:var(--muted2)">' + (odEntries.length ? 'Nichts gefunden.' : 'Dieser Ordner ist leer.') + '</td>'; tb.appendChild(tr); }
+  list.forEach(e => {
+    const full = odPath ? odPath + '/' + e.name : e.name;
+    const tr = document.createElement('tr');
+    const anc = odAncestorSel(full);
+    const tdc = document.createElement('td'); tdc.className = 'od-c';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = anc || odSelected.has(full); cb.disabled = anc;
+    cb.title = anc ? 'Über den übergeordneten Ordner ausgewählt' : 'Auswählen';
+    cb.onchange = () => { if (cb.checked) odSelected.add(full); else odSelected.delete(full); odReset(); odRenderSel(); odRenderList(); };
+    tdc.appendChild(cb); tr.appendChild(tdc);
+    const tdn = document.createElement('td'); const nm = document.createElement('div'); nm.className = 'od-name' + (e.dir ? ' dir' : '');
+    nm.innerHTML = e.dir ? ODI_DIR : ODI_FILE;
+    if (e.dir) { const b = document.createElement('button'); b.type = 'button'; b.textContent = e.name; b.onclick = () => odOpen(full); nm.appendChild(b); }
+    else { const sp = document.createElement('span'); sp.textContent = e.name; nm.appendChild(sp); }
+    tdn.appendChild(nm); tr.appendChild(tdn);
+    const tds = document.createElement('td'); tds.className = 'od-r'; tds.textContent = e.dir ? '' : fmtBytes(e.size); tr.appendChild(tds);
+    const tdm = document.createElement('td'); tdm.className = 'od-r od-hide-s';
+    tdm.textContent = e.mtime ? new Date(e.mtime * 1000).toLocaleString('de-DE', {dateStyle:'short', timeStyle:'short'}) : ''; tr.appendChild(tdm);
+    tb.appendChild(tr);
+  });
+  const all = document.getElementById('od-all');
+  const sel = list.filter(e => !odAncestorSel(odPath ? odPath + '/' + e.name : e.name));
+  all.checked = sel.length > 0 && sel.every(e => odSelected.has(odPath ? odPath + '/' + e.name : e.name));
+  all.disabled = !sel.length;
+}
+function odToggleAll(on) {
+  const q = document.getElementById('od-filter').value.trim().toLowerCase();
+  odEntries.filter(e => !q || e.name.toLowerCase().includes(q)).forEach(e => {
+    const full = odPath ? odPath + '/' + e.name : e.name;
+    if (odAncestorSel(full)) return;
+    if (on) odSelected.add(full); else odSelected.delete(full);
+  });
+  odReset(); odRenderSel(); odRenderList();
+}
+function odRenderSel() {
+  const box = document.getElementById('od-sel'), items = odSelection();
+  box.innerHTML = '';
+  if (!items.length) { box.innerHTML = '<span>Noch nichts ausgewählt.</span>'; return; }
+  const h = document.createElement('span'); h.textContent = 'Ausgewählt (' + items.length + '):'; box.appendChild(h);
+  items.forEach(p => {
+    const c = document.createElement('span'); c.className = 'od-chip';
+    const t = document.createElement('span'); t.textContent = p; c.appendChild(t);
+    const x = document.createElement('button'); x.type = 'button'; x.title = 'Entfernen'; x.textContent = '×';
+    x.onclick = () => { odSelected.delete(p); odReset(); odRenderSel(); odRenderList(); };
+    c.appendChild(x); box.appendChild(c);
+  });
+}
+async function odOpen(path) {
+  const tb = document.getElementById('od-rows');
+  tb.innerHTML = '<tr><td colspan="4" style="color:var(--muted2)">Lade...</td></tr>';
+  document.getElementById('od-filter').value = '';
+  const p = new URLSearchParams({action:'tree', acct:document.getElementById('od-acct').value, date:document.getElementById('od-date').value});
+  if (path) p.append('path', path);
+  const d = await odApi(p);
+  if (!d.ok) { tb.innerHTML = '<tr><td colspan="4" style="color:#f87171">' + esc(d.error || 'Fehler') + '</td></tr>'; return; }
+  odPath = path; odEntries = d.entries;
+  odCrumbs(); odRenderList();
+  if (d.truncated) showMsg('od-msg', 'Nur die ersten Einträge werden angezeigt. Zum Wiederherstellen den ganzen Ordner anhaken.', false);
+}
+async function odDateChange() {
+  odReset(); odSelected = new Set(); odRenderSel();
+  if (!document.getElementById('od-acct').value || !document.getElementById('od-date').value) { odClear(); return; }
+  await odOpen('');
+}
+function odSelection() {
+  // Ordner mit angehaktem Elternordner nicht doppelt aufnehmen
+  const all = Array.from(odSelected);
+  return all.filter(p => !all.some(q => q !== p && p.startsWith(q + '/')));
+}
+function odParams(action) {
+  const p = new URLSearchParams({action, acct:document.getElementById('od-acct').value, date:document.getElementById('od-date').value, mode:document.querySelector('input[name=od-mode]:checked').value});
+  odSelection().forEach(x => p.append('path', x));
+  return p;
+}
+async function odPreview() {
+  odReset();
+  const p = odParams('preview');
+  if (!p.get('acct') || !p.get('date')) { showMsg('od-msg', (odSrc === 'nas' ? 'Bitte Freigabe' : 'Bitte Konto') + ' und Datum wählen.', false); return; }
+  if (!p.getAll('path').length) { showMsg('od-msg', 'Bitte mindestens einen Ordner oder eine Datei anhaken.', false); return; }
+  const btn = document.getElementById('od-btn-preview'); btn.disabled = true; showMsg('od-msg', odSrc === 'nas' ? 'Wird geprüft …' : 'Prüfe gegen das Cloud-Konto...', true);
+  try {
+    const d = await odApi(p);
+    if (!d.ok) { showMsg('od-msg', d.error || 'Fehler', false); btn.disabled = false; return; }
+    document.getElementById('od-result').innerHTML = d.items.map(i => '<tr><td>' + esc(i.path) + '</td><td>' + (i.files ? esc(i.files + odUnit(i.files) + fmtBytes(i.bytes) + ' würden übertragen') : 'nichts zu tun') + (i.sample.length ? '<div style="color:var(--muted2);font-size:11px">' + i.sample.map(esc).join('<br>') + (i.files > i.sample.length ? '<br>…' : '') + '</div>' : '') + '</td></tr>').join('');
+    odPrevOk = true; document.getElementById('od-btn-run').disabled = d.total_files === 0;
+    showMsg('od-msg', d.total_files ? 'Vorschau: ' + d.total_files + odUnit(d.total_files) + fmtBytes(d.total_bytes) + '. Es wurde nichts verändert.' : 'Vorschau: Es ist nichts wiederherzustellen (alles schon vorhanden).', true);
+  } catch(e) { showMsg('od-msg', 'Fehler: ' + e, false); }
+  btn.disabled = false;
+}
+async function odRun() {
+  if (!odPrevOk) return;
+  const p = odParams('run'), mode = p.get('mode');
+  const txt = (mode === 'overwrite' ? 'ACHTUNG: Abweichende Dateien im Konto werden durch den Sicherungsstand ERSETZT.\n\n' : '') + (odSrc === 'nas' ? 'In einen neuen Ordner auf der NAS zurückholen?' : p.getAll('path').length + ' Auswahl ins Cloud-Konto zurückschreiben?');
+  if (!confirm(txt)) return;
+  document.getElementById('od-btn-run').disabled = true;
+  const d = await odApi(p);
+  if (!d.ok) { showMsg('od-msg', d.error || 'Fehler', false); document.getElementById('od-btn-run').disabled = false; return; }
+  showMsg('od-msg', 'Läuft...', true); odPoll(true);
+}
+async function odPoll(go) {
+  clearTimeout(odTimer);
+  const src = odSrc;
+  try {
+    const d = await odApi(new URLSearchParams({action:'status'}));
+    if (src !== odSrc) return;
+    const st = d.state || {}, lg = document.getElementById('od-log');
+    if (d.log_tail && d.log_tail.length) { lg.style.display = 'block'; lg.textContent = d.log_tail.join('\n'); lg.scrollTop = lg.scrollHeight; }
+    if (go || d.running) {
+      document.getElementById('od-result').innerHTML = (d.items || []).map(i => '<tr><td>' + esc(i.path) + '</td><td>' + (i.status === 'ok' ? 'wiederhergestellt' : 'FEHLER') + '</td></tr>').join('');
+    }
+    if (d.running || (go && st.state === 'running')) { odTimer = setTimeout(() => odPoll(go), 2000); return; }
+    if (go && st.state) showMsg('od-msg', st.state === 'ok' ? 'Fertig: ' + st.message : 'Fehler: ' + st.message, st.state === 'ok');
+  } catch(e) {}
+}
+
+// ---- E-Mail (IMAP) ----
+let imapData = null, imapEditIdx = 0, imapFolderSel = null, imapTimer = null;
+const IMAP_STATE = {ok:['ok','OK'], error:['err','Fehler'], locked:['warn','Vault gesperrt'], never:['off','Noch kein Lauf'], off:['off','Pausiert']};
+async function imapApi(params) {
+  const r = await fetch('/cgi-bin/imap.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:params.toString()});
+  return r.json();
+}
+// Kopieren, auch wenn der Browser navigator.clipboard sperrt
+async function copyText(text) {
+  if (window.isSecureContext && navigator.clipboard) { try { await navigator.clipboard.writeText(text); return true; } catch(e) {} }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) {}
+  document.body.removeChild(ta);
+  return ok;
+}
+function imapBtn(text, fn, cls) { return el('button', {class:'btn ' + (cls || 'btn-secondary'), text, onclick:fn}); }
+async function loadImap() {
+  clearTimeout(imapTimer);
+  try { imapData = await fetch('/cgi-bin/imap.py?action=status', {cache:'no-store'}).then(r => r.json()); }
+  catch(e) { imapData = {ok:false, error:String(e)}; }
+  imapRender();
+  if (imapData && imapData.running && document.getElementById('tab-imap').classList.contains('active')) imapTimer = setTimeout(loadImap, 3000);
+}
+function imapRender() {
+  const d = imapData || {};
+  const list = document.getElementById('imap-list');
+  if (!d.ok) { list.textContent = 'Fehler beim Laden: ' + (d.error || 'keine Antwort'); return; }
+  const v = d.vault || {};
+  document.getElementById('imap-locked').hidden = !v.exists || !!v.unlocked;
+  document.getElementById('imap-sched').textContent = ((d.backup_days || '').trim() === '1 2 3 4 5 6 7' ? 'täglich ' : 'an den gewählten Tagen ') + (d.backup_time || '') + ' Uhr';
+  document.getElementById('imap-runall').disabled = !!d.running || !d.accounts.length;
+  list.innerHTML = '';
+  if (!d.accounts.length) list.appendChild(el('div', {style:'color:var(--muted2)', text:'Noch kein Postfach angelegt.'}));
+  d.accounts.forEach(a => {
+    const r = a.result || {};
+    let st = !a.enabled ? 'off' : (r.status || 'never');
+    if (a.invalid) st = 'error';
+    const [pc, pt] = d.running && a.enabled ? ['run', 'Läuft…'] : (IMAP_STATE[st] || IMAP_STATE.never);
+    const cls = st === 'ok' ? 'ok' : st === 'error' ? 'err' : st === 'locked' ? 'warn' : '';
+    const f = (k, val) => [el('dt', {text:k}), el('dd', {text:val})];
+    const dl = el('dl', {}, [].concat(
+      f('Server', a.host + ':' + a.port + ' (' + (a.security === 'ssl' ? 'SSL/TLS' : 'STARTTLS') + ')'),
+      f('Anmeldename', a.user),
+      f('Passwort', a.password_set ? '✓ verschlüsselt hinterlegt' : '✗ fehlt (Bearbeiten)'),
+      f('Ordner', a.folders.length ? a.folder_names.join(', ') : 'alle'),
+      f('Ziel', a.target),
+      f('Letzter Lauf', r.last_run ? fmtRun(r.last_run, r.duration_sec) : 'noch nie'),
+      f('Ergebnis', a.invalid ? 'Konfiguration ungültig: ' + a.invalid : (r.message || '—')),
+      []));
+    const run = imapBtn('▶ Jetzt sichern', () => imapRun(a.index), 'btn-success');
+    run.disabled = !!d.running || !a.password_set || !v.unlocked;
+    if (run.disabled && !d.running) run.title = !a.password_set ? 'Zuerst unter „Bearbeiten“ das Passwort eintragen.' : 'Bitte ab- und wieder anmelden.';
+    const kids = [el('div', {class:'mod-head'}, [el('span', {class:'mod-title', text:a.address}), el('span', {class:'pill ' + pc, text:pt})]), dl,
+      el('div', {class:'mod-actions'}, [imapBtn('Verbindung testen', () => imapTest(a.index)), run, imapBtn('Bearbeiten', () => imapEdit(a.index)), imapBtn('Entfernen', () => imapDelete(a.index), 'btn-danger')])];
+    list.appendChild(el('div', {class:'imap-card ' + cls}, kids));
+  });
+  document.getElementById('imap-log').textContent = (d.log_tail || []).join('\n') || 'Noch kein Protokoll.';
+}
+function imapPortHint() {
+  const p = document.getElementById('imap-port');
+  p.placeholder = document.getElementById('imap-security').value === 'ssl' ? '993' : '143';
+}
+function imapEdit(idx) {
+  const a = idx ? (imapData.accounts || []).find(x => x.index === idx) : null;
+  imapEditIdx = idx; imapFolderSel = null;
+  document.getElementById('imap-form-title').textContent = a ? 'Postfach bearbeiten: ' + a.address : 'Postfach hinzufügen';
+  document.getElementById('imap-address').value = a ? a.address : '';
+  document.getElementById('imap-host').value = a ? a.host : '';
+  document.getElementById('imap-password').value = '';
+  document.getElementById('imap-password-l').textContent = a && a.password_set ? 'Passwort (leer = unverändert)' : 'Passwort';
+  document.getElementById('imap-security').value = a ? a.security : 'ssl';
+  document.getElementById('imap-port').value = a ? a.port : '';
+  document.getElementById('imap-user').value = a && !a.user_default ? a.user : '';
+  document.getElementById('imap-target').value = a && !a.target_default ? a.target : '';
+  document.getElementById('imap-enabled').checked = a ? a.enabled : true;
+  imapPortHint();
+  document.getElementById('imap-more').open = !!a;
+  document.getElementById('imap-hint').hidden = true;
+  document.getElementById('imap-save').textContent = a ? 'Speichern' : 'Prüfen und speichern';
+  const fl = document.getElementById('imap-folders');
+  fl.innerHTML = '';
+  if (a) {
+    fl.appendChild(el('div', {text: a.folders.length ? 'Gewählt: ' + a.folder_names.join(', ') : 'Alle Ordner werden gesichert.'}));
+    const b = imapBtn('Ordner vom Server laden', () => imapTest(a.index, true));
+    b.style.marginTop = '8px'; b.style.padding = '6px 12px'; b.style.fontSize = '13px';
+    b.disabled = !a.password_set || !(imapData.vault || {}).unlocked;
+    if (b.disabled) b.title = 'Dafür muss das Passwort gesetzt und der Vault entsperrt sein.';
+    fl.appendChild(b);
+  } else fl.textContent = 'Alle Ordner. Einzelne Ordner lassen sich nach dem ersten Speichern wählen.';
+  document.getElementById('imap-form-msg').innerHTML = '';
+  const form = document.getElementById('imap-form');
+  form.hidden = false;
+  form.scrollIntoView({behavior:'smooth', block:'start'});
+  document.getElementById('imap-address').focus();
+}
+function imapCloseForm() { document.getElementById('imap-form').hidden = true; imapEditIdx = 0; imapFolderSel = null; }
+function imapRenderFolders(a, folders) {
+  const fl = document.getElementById('imap-folders');
+  fl.innerHTML = '';
+  const cur = new Set(a.folders);
+  imapFolderSel = new Set(a.folders.length ? a.folders : []);
+  fl.appendChild(el('div', {text:'Häkchen = nur diese Ordner sichern. Kein Häkchen = alle Ordner. Tipp Gmail: „[Gmail]/Alle Nachrichten“ enthält alles doppelt.'}));
+  const grid = el('div', {class:'imap-fl'});
+  folders.filter(x => x.selectable).forEach(x => {
+    const cb = el('input', {type:'checkbox'});
+    cb.checked = cur.has(x.raw); cb.disabled = !x.usable;
+    cb.onchange = () => { if (cb.checked) imapFolderSel.add(x.raw); else imapFolderSel.delete(x.raw); };
+    grid.appendChild(el('label', {title: x.usable ? '' : 'Name enthält Zeichen, die nicht einzeln wählbar sind (wird bei „alle Ordner“ trotzdem gesichert)'}, [cb, document.createTextNode(x.name)]));
+  });
+  fl.appendChild(grid);
+}
+async function imapSave() {
+  const btn = document.getElementById('imap-save');
+  const val = id => document.getElementById(id).value.trim(), setv = (id, v) => { document.getElementById(id).value = v; };
+  const a = imapEditIdx ? (imapData.accounts || []).find(x => x.index === imapEditIdx) : null;
+  const pw = document.getElementById('imap-password').value, hint = document.getElementById('imap-hint');
+  if (!val('imap-address')) { showMsg('imap-form-msg', 'Bitte die E-Mail-Adresse eintragen.', false); return; }
+  if (!pw && !(a && a.password_set)) { showMsg('imap-form-msg', 'Bitte das Passwort des Postfachs eintragen.', false); return; }
+  btn.disabled = true;
+  try {
+    if (!val('imap-host')) {
+      showMsg('imap-form-msg', 'Suche den Mailserver …', true, true);
+      const f = await (await fetch('/cgi-bin/mail-find.py', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({address:val('imap-address')}).toString()})).json();
+      if (!f.ok) { document.getElementById('imap-more').open = true; showMsg('imap-form-msg', f.error || 'Kein Server gefunden.', false); return; }
+      setv('imap-host', f.host); setv('imap-security', f.security); setv('imap-port', f.port); setv('imap-user', f.user);
+      hint.textContent = f.hint || ''; hint.hidden = !f.hint;
+    }
+    const form = {address: val('imap-address'), host: val('imap-host'), security: document.getElementById('imap-security').value, port: val('imap-port'), user: val('imap-user')};
+    if (pw) {
+      // erst anmelden, dann speichern: ein falsches Passwort landet nie im Vault
+      showMsg('imap-form-msg', 'Anmeldung bei ' + form.host + ' wird geprüft …', true, true);
+      const t = await imapApi(new URLSearchParams({action:'probe', password:pw, ...form}));
+      if (!t.ok) { showMsg('imap-form-msg', '✗ ' + (t.error || 'Anmeldung fehlgeschlagen.'), false); return; }
+    }
+    const p = new URLSearchParams({action:'save', idx: imapEditIdx ? String(imapEditIdx) : '', target: val('imap-target'), password: pw, enabled: document.getElementById('imap-enabled').checked ? '1' : '0', ...form});
+    (imapFolderSel ? [...imapFolderSel] : (a ? a.folders : [])).forEach(f => p.append('folder', f));
+    const d = await imapApi(p);
+    if (!d.ok) { showMsg('imap-form-msg', d.error || 'Speichern fehlgeschlagen.', false); return; }
+    imapCloseForm();
+    await loadImap();
+    if (a) { showMsg('imap-msg', '✓ Gespeichert.', true); if (!pw) await imapTest(d.index); }
+    else { await imapRun(d.index); showMsg('imap-msg', '✓ ' + form.address + ' ist verbunden. Die erste Sicherung läuft.', true); }
+  } catch(e) { showMsg('imap-form-msg', 'Keine Verbindung zum Server.', false); }
+  finally { btn.disabled = false; }
+}
+async function imapTest(idx, forForm) {
+  const target = forForm ? 'imap-form-msg' : 'imap-msg';
+  showMsg(target, 'Teste Verbindung…', true);
+  try {
+    const d = await imapApi(new URLSearchParams({action:'test', idx:String(idx)}));
+    if (!d.ok) { showMsg(target, '✗ ' + (d.error || 'Test fehlgeschlagen.'), false); return; }
+    const n = d.folders.filter(x => x.selectable).length;
+    showMsg(target, '✓ Anmeldung erfolgreich, ' + n + ' Ordner gefunden.', true);
+    if (forForm || imapEditIdx === idx) imapRenderFolders((imapData.accounts || []).find(x => x.index === idx), d.folders);
+  } catch(e) { showMsg(target, 'Fehler: ' + e, false); }
+}
+async function imapRun(idx) {
+  try {
+    const d = await imapApi(new URLSearchParams({action:'run', idx: idx ? String(idx) : ''}));
+    showMsg('imap-msg', d.ok ? '✓ IMAP-Sicherung gestartet.' : 'Fehler: ' + (d.error || ''), !!d.ok);
+  } catch(e) { showMsg('imap-msg', 'Fehler: ' + e, false); }
+  setTimeout(loadImap, 1200);
+}
+async function imapDelete(idx) {
+  const a = (imapData.accounts || []).find(x => x.index === idx);
+  if (!a || !confirm('Postfach ' + a.address + ' entfernen?\n\nDie bereits gesicherten Mails auf der NAS bleiben erhalten. Das gespeicherte Passwort wird aus dem Vault gelöscht.')) return;
+  try {
+    const d = await imapApi(new URLSearchParams({action:'delete', idx:String(idx)}));
+    if (d.ok) imapCloseForm();
+    await loadImap();
+    showMsg('imap-msg', d.ok ? '✓ Entfernt. Gesicherte Mails liegen weiter unter ' + a.target + '.' : 'Fehler: ' + (d.error || ''), !!d.ok);
+  } catch(e) { showMsg('imap-msg', 'Fehler: ' + e, false); }
+}
+
+function showMsg(id, txt, ok, keep) {
+  const el = document.getElementById(id);
+  const div = document.createElement('div');
+  div.className = 'msg ' + (ok ? 'ok' : 'err');
+  div.textContent = txt;
+  div.style.transition = 'opacity 1s';
+  el.innerHTML = ''; el.appendChild(div);
+  if (keep) return;  // Fortschritt bleibt stehen, bis die naechste Meldung kommt
+  setTimeout(() => { div.style.opacity = '0'; setTimeout(() => { if (el.contains(div)) el.removeChild(div); }, 1000); }, ok ? 3000 : 6000);
+}
+
+gitRenderRepos();
+
+// ── Anmeldung ──
+async function authPost(action, data) {
+  const r = await fetch('/api/auth/' + action, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data || {})});
+  return r.json();
+}
+async function logout() { try { await authPost('logout'); } catch(e) {} location.replace('/login'); }
+async function saveMaster(ev) {
+  ev.preventDefault();
+  const v = id => document.getElementById(id).value, btn = document.getElementById('mp-btn');
+  btn.disabled = true;
+  try {
+    const d = await authPost('change', {old_password: v('mp-old'), password: v('mp-new'), password2: v('mp-new2')});
+    showMsg('mp-msg', d.ok ? '✓ Geändert. Bitte im Passwort-Manager aktualisieren. Andere Geräte wurden abgemeldet.' : d.error, d.ok);
+    if (d.ok) document.getElementById('mp-form').reset();
+  } catch(e) { showMsg('mp-msg', 'Keine Verbindung zum Server.', false); }
+  btn.disabled = false;
+}
+
+loadDashboard();
+cloudReturn();
+setInterval(loadDashboard, 10000);
+setInterval(() => { if (document.getElementById('tab-git').classList.contains('active')) { loadGit(); } }, 4000);
+</script>
+</body>
+</html>

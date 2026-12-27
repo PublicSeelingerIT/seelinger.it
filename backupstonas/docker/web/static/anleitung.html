@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anleitung · BackupsToNAS</title>
+<style>
+:root{--bg:#0f1117;--surface:#1a1d2e;--border:#2d3148;--text:#e2e8f0;--muted:#94a3b8;--link:#60a5fa}
+@media(prefers-color-scheme:light){:root{--bg:#f1f5f9;--surface:#fff;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--link:#1d4ed8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+main{max-width:820px;margin:0 auto;padding:32px 16px 60px}
+h1{font-size:32px;line-height:1.15;margin:0 0 8px}h2{font-size:21px;margin:36px 0 10px}p{margin:0 0 12px}
+a{color:var(--link)}.lead{color:var(--muted)}
+.www{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 14px;font-size:14px;margin:0 0 12px;padding:10px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px}
+.www dt{color:var(--muted)}.www dd{margin:0}
+pre{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;overflow-x:auto;font:13px/1.5 Consolas,monospace}
+code{font-family:Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}th{color:var(--muted);font-size:13px}
+</style>
+</head>
+<body><main>
+<h1>BackupsToNAS bedienen</h1>
+<p class="lead">Version 3.0.1. Alles läuft im Browser, mit einem Passwort.</p>
+
+<h2>Anmelden</h2>
+<dl class="www"><dt>Wer</dt><dd>Jeder, der das Master-Passwort kennt</dd><dt>Wo</dt><dd>Browser im Heimnetz oder VPN, <code>https://&lt;Adresse der NAS&gt;:18443</code></dd><dt>Womit</dt><dd>Master-Passwort aus dem Passwort-Manager</dd></dl>
+<p>Der Browser warnt dort, weil die NAS das Zertifikat selbst ausgestellt hat. „Erweitert“ und dann „Weiter“ wählen.</p>
+
+<h2>Nach einem Neustart</h2>
+<p>Einmal anmelden genügt. Bis dahin warten nur die E-Mail-Postfächer; OneDrive, Google und Git laufen weiter. Eine Mail erinnert daran.</p>
+
+<h2>Etwas Neues sichern</h2>
+<p>Reiter „Sicherungen“ → „+ Hinzufügen“ → Art wählen.</p>
+<div class="scroll"><table><thead><tr><th>Art</th><th>Was du brauchst</th></tr></thead><tbody>
+<tr><td>OneDrive, Google Drive</td><td>Nur die normale Anmeldung beim Anbieter. Danach Ordner wählen, voreingestellt ist „Alles, auch künftige Ordner“.</td></tr>
+<tr><td>E-Mail-Postfach</td><td>Adresse und Passwort. Den Server findet BackupsToNAS selbst. Postfächer bei Microsoft gehen noch nicht.</td></tr>
+<tr><td>GitHub-Repository</td><td>Die Adresse. Ist es privat, erscheint gleich das Feld für den Token.</td></tr></tbody></table></div>
+
+<h2>Ordner der NAS auswählen</h2>
+<p>Reiter „Sicherungen“ → „+ Hinzufügen“ → „Ordner der NAS“. Links die Freigaben, rechts der Inhalt. Ein Häkchen gilt für alles darin, auch für künftige Ordner. Snapshots und Papierkörbe erscheinen nicht. Der Balken zeigt, ob die Auswahl auf das Ziel passt. „Auswahl speichern“ nicht vergessen.</p>
+<p>Gelesen wird nur über den Dienstbenutzer <code>backup-leser</code>, nur lesend. Er gehört nicht zu den Administratoren und meldet sich nirgends an. Neue Freigaben und Änderungen an diesem Benutzer gelten nach dem nächsten Einspielen.</p>
+
+<h2>Kopie außer Haus</h2>
+<p>Die gewählten Ordner gehen jeden Abend um 22 Uhr verschlüsselt in deinen Cloud-Speicher. „Jetzt starten“ und „Anhalten“ stehen auf derselben Seite, Uhrzeit und Geschwindigkeit darunter. Der erste Lauf dauert Tage. Er setzt nach jeder Unterbrechung dort fort, wo er war.</p>
+<p>Vor dem ersten Lauf prüft eine Testdatei von 1 GB, ob der Speicher große Mengen annimmt. Nach jedem Lauf werden zufällige Dateien zurückgeholt und mit dem Original verglichen. Aufbewahrt werden 14 Tage, 8 Wochen und 12 Monate.</p>
+<p>Schrumpft eine Freigabe plötzlich auf unter die Hälfte, kommt eine Mail, und alle alten Stände bleiben liegen. Das kann ein Zeichen für Schadsoftware sein.</p>
+
+<h2>Online-Speicher (SFTP, S3 oder Jottacloud) als Ziel</h2>
+<p>Reiter „Sicherungen“ → „+ Hinzufügen“ → „Online-Speicher“. Bei SFTP zeigt das Programm zuerst den Fingerabdruck des Servers. Vergleiche ihn mit der Angabe des Anbieters. Vor dem Speichern werden Schreiben, Lesen und Löschen geprüft. Danach steht der Speicher unter „Ordner der NAS“ als Ziel zur Wahl, auch je Freigabe.</p>
+<p><b>Jottacloud:</b> Auf www.jottacloud.com unter „Einstellungen“ → „Sicherheit“ bei „Personal login token“ auf „Generate“ klicken und die Zeichenfolge im Dashboard einfügen. Sie gilt nur einmal. Steht später „Anmeldung abgelaufen“ da, unter „Bearbeiten“ ein neues Token einfügen. Jottacloud erlaubt nur eine Verbindung zugleich: Zum Zurückholen eine laufende Kopie erst anhalten.</p>
+<p><b>Aufräumtest:</b> Vor der ersten Kopie auf einen Online-Speicher legt das Programm ein kleines Test-Archiv an, entfernt einen alten Stand und prüft, ob der Platz beim Anbieter wirklich frei wird. Erst danach werden echte Daten kopiert.</p>
+<p><b>Wichtig:</b> Hebe die Zugangsdaten auch außerhalb der NAS auf, zum Beispiel im Passwort-Manager. Im Notfall brauchst du sie, bevor du an die Notfallkopie kommst.</p>
+
+<h2>Handy</h2>
+<p>Das Handy lädt selbst hoch: Fotos über die Immich-App, Dateien über die Nextcloud-App. Unter „Übersicht“ → „Details“ bei „Andere Sicherungen“ trägst du den Ordner ein, in dem das ankommt. Kommt zu lange nichts mehr, wird die Zeile rot und es kommt eine Mail.</p>
+
+<h2>Neue Freigabe auf der NAS</h2>
+<p>Eine neu angelegte Freigabe erscheint in der Übersicht als „Nicht eingebunden“. Der Lesegruppe in QTS „RO“ geben und danach neu einlesen, das dauert keine zwei Minuten:</p>
+<dl class="www"><dt>Wer</dt><dd>Administrator der NAS</dd><dt>Wo</dt><dd>SSH-Sitzung auf der NAS, im Ordner, in dem <code>docker</code> liegt</dd><dt>Womit</dt><dd>Shell</dd></dl>
+<pre>sh docker/nas-rebuild.sh --freigaben</pre>
+
+<h2>Andere Sicherungen</h2>
+<p>Die Zeilen „Proxmox“, „PBS“ und „Veeam“ in der Übersicht zeigen, wie alt deren neueste Sicherung auf der NAS ist. BackupsToNAS steuert dort nichts. Was es nicht mehr gibt, lässt sich unter „Details“ ausblenden.</p>
+
+<h2>Quelle, Backup-Speicher oder beides</h2>
+<p>Unter „Konto“ → „Bearbeiten“ steht, wofür ein Cloud-Konto da ist. „Wird auf die NAS gesichert“ holt seine Ordner auf die NAS. „Ist Backup-Speicher der NAS“ macht es zum Ziel für Kopien der NAS. Beides zugleich geht, der Ordner mit den NAS-Kopien wird dabei nie zurückgesichert.</p>
+
+<h2>Microsoft und Google einmalig einrichten</h2>
+<p>Reiter „Einstellungen“ → „Anbieter“. Dort steht je Anbieter, wer was wo tun muss. Für Microsoft gibt es einen PowerShell-Block zum Kopieren, für Google eine Datei zum Auswählen. Danach genügt bei jedem Konto die Anmeldung.</p>
+<p>Das Geheimnis der Microsoft-App gilt 24 Monate. 30 und 7 Tage vorher kommt eine Mail. „Geheimnis erneuern“ genügt, die Konten müssen nicht neu angemeldet werden.</p>
+<p>Hat das Dashboard einen eigenen Namen mit gültigem Zertifikat, klappt die Anmeldung mit einem Klick. Über die IP-Adresse musst du am Ende einmal die Adresse der leeren Seite kopieren und einfügen.</p>
+
+<h2>Wiederherstellen</h2>
+<div class="scroll"><table><thead><tr><th>Was</th><th>Wie</th></tr></thead><tbody>
+<tr><td>Dateien aus OneDrive oder Google</td><td>Reiter „Wiederherstellen“ → Cloud-Konten → Datum → Ordner oder Dateien</td></tr>
+<tr><td>Ordner der NAS</td><td>Reiter „Wiederherstellen“ → Ordner der NAS → Freigabe → Datum → Ordner oder Dateien. Ziel ist immer <code>\\NAS\Backup\Wiederherstellung\&lt;Datum&gt;</code>, nie das Original.</td></tr>
+<tr><td>GitHub-Repository</td><td>Reiter „Wiederherstellen“ → Git → Datum</td></tr>
+<tr><td>E-Mails</td><td><code>\\NAS\Backup\IMAP\&lt;Adresse&gt;</code> öffnen, die .eml-Datei in Outlook oder Thunderbird ziehen</td></tr>
+<tr><td>BackupsToNAS selbst</td><td>siehe Notfall</td></tr></tbody></table></div>
+
+<h2>Was ist „BackupsToNAS selbst“?</h2>
+<p>Die Sicherung des Werkzeugs: Konten, Zugänge, Zeitplan und Einstellungen, einmal am Tag. „Details“ zeigt je Stand, was darin steckt. Passwörter und Tokens werden nie angezeigt, nur ob sie enthalten sind.</p>
+
+<h2>Notfall: Die NAS ist weg</h2>
+<p>Alle Schritte stehen auf dem <a href="/static/notfall.html">Notfallblatt</a>. Bitte ausdrucken und nicht neben der NAS aufbewahren.</p>
+<dl class="www"><dt>Wer</dt><dd>Benutzer mit Administratorrechten (sudo)</dd><dt>Wo</dt><dd>beliebiger Linux-Rechner mit Internet, Shell, im heruntergeladenen Ordner <code>Notfall</code></dd><dt>Womit</dt><dd>Docker und das Master-Passwort</dd></dl>
+<pre>sudo sh notfall.sh</pre>
+<p>Das Skript baut das Programm, entschlüsselt Konten und Zugänge nach <code>/srv/backupstonas</code> und startet die Oberfläche. Es überschreibt nichts. Die Daten holst du danach über „Wiederherstellen“ aus der Cloud.</p>
+
+<h2>Zurück zur vorherigen Version</h2>
+<dl class="www"><dt>Wer</dt><dd>Administrator der NAS</dd><dt>Wo</dt><dd>SSH-Sitzung auf der NAS, im Ordner, in dem <code>docker</code> liegt</dd><dt>Womit</dt><dd>Shell</dd></dl>
+<pre>sh docker/nas-rebuild.sh --zurueck</pre>
+
+<h2>Wenn etwas klemmt</h2>
+<div class="scroll"><table><thead><tr><th>Meldung</th><th>Lösung</th></tr></thead><tbody>
+<tr><td>Wartet auf Anmeldung</td><td>Abmelden und neu anmelden</td></tr>
+<tr><td>Zu viele Fehlversuche</td><td>15 Minuten warten, danach verdoppelt sich die Zeit. War das jemand anderes, Master-Passwort ändern.</td></tr>
+<tr><td>Anmeldung abgelaufen</td><td>In der Übersicht beim roten Eintrag „Neu verbinden“</td></tr>
+<tr><td>Google: „App nicht überprüft“</td><td>Das ist deine eigene App. „Erweitert“ → „Weiter“ wählen.</td></tr>
+<tr><td>Anderer Fingerabdruck</td><td>Der SFTP-Server meldet sich anders als bei der Einrichtung. Erst beim Anbieter nachfragen. Hat er den Schlüssel wirklich gewechselt, den Speicher über „Bearbeiten“ neu bestätigen.</td></tr>
+<tr><td>Zu wenig Platz am Ziel</td><td>Ordner abwählen oder je Freigabe ein anderes Ziel einstellen</td></tr>
+<tr><td>Probe-Upload gescheitert</td><td>Der Grund steht dahinter. Es wurde nichts kopiert, der nächste Versuch folgt nach einer Stunde.</td></tr>
+<tr><td>Kopie „Unvollständig“</td><td>Dem Benutzer <code>backup-leser</code> fehlt auf einzelnen Ordnern das Leserecht. „Zeigen, was fehlt“ nennt sie. In QTS nicht „auf alle Unterordner anwenden“ wählen, das kann vorhandene Rechte ersetzen.</td></tr>
+<tr><td>Neue Ordner, die nicht gesichert werden</td><td>Bei „Konto“ → „Ordner wählen“ anhaken oder auf „Alles“ umstellen</td></tr>
+<tr><td>Git: Fehlerhaft</td><td>Meist ist der GitHub-Token abgelaufen: beim Repository „Token eintragen“</td></tr>
+<tr><td>Anmeldung abgelehnt (Postfach)</td><td>App-Passwort beim Anbieter erzeugen und unter „Bearbeiten“ eintragen</td></tr>
+<tr><td>Master-Passwort vergessen</td><td>Es gibt keinen Ersatzweg. Die gesicherten Dateien und Mails bleiben lesbar, alle Zugänge müssen neu eingerichtet werden.</td></tr></tbody></table></div>
+</main></body></html>
