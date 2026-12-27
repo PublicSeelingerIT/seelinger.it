@@ -1,0 +1,15 @@
+Seelinger.IT - Software- & Update-Dashboard (ChocoDashboard), Freeware
+
+(c) 2026 Torsten Seelinger / Seelinger.IT. Alle Rechte vorbehalten.
+
+Erlaubt sind die private und gewerbliche Nutzung, das Anpassen fuer den eigenen
+Gebrauch und die Weitergabe des unveraenderten Skripts mit Quellenangabe.
+
+Das Programm wird "wie besehen" (as-is) ohne jegliche Gewaehrleistung
+bereitgestellt. Seelinger.IT uebernimmt keine Haftung fuer Schaeden, die durch
+die Nutzung entstehen.
+
+"Chocolatey" ist eine Marke der Chocolatey Software, Inc. Dieses Programm ist
+kein Produkt von Chocolatey Software, Inc. und nicht mit ihr verbunden.
+
+Kontakt: info@seelinger.it
