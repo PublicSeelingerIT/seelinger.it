@@ -4,7 +4,7 @@ Holt Cloud-Konten, E-Mails und GitHub-Repositories auf dein NAS und legt die wic
 
 **Ausführliche Anleitung mit Bildern:** https://seelinger.it/software/backupstonas.html
 
-![Übersicht](bilder/uebersicht.webp)
+[![Übersicht](bilder/uebersicht.webp)](https://seelinger.it/software/backupstonas.html#rundgang)
 
 ## Was es sichert
 - **Auf das NAS:** OneDrive, Google Drive, IMAP-Postfächer, GitHub-Repositories
