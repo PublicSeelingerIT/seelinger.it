@@ -1,0 +1,56 @@
+# BackupsToNAS Konfiguration
+# ── Accounts ──────────────────────────────────────────────────────────────────
+ACCOUNT_COUNT="1"
+
+ACCOUNT_1_NAME="Anna"
+ACCOUNT_1_REMOTE="onedrive"
+ACCOUNT_1_TARGET="/share/Backup/OneDrive"
+# Ordner mit | getrennt (Namen mit Leerzeichen moeglich)
+ACCOUNT_1_FOLDERS="Dokumente|"
+ACCOUNT_1_EMAIL="anna@example.com"
+# 1 = rclone crypt aktiv
+ACCOUNT_1_CRYPT="0"
+# onedrive | onedrive-business | drive (Google Drive); Konten werden im Dashboard unter "Cloud-Konten" verwaltet
+ACCOUNT_1_TYPE="onedrive"
+# Anmelde-E-Mail des OneDrive-Kontos (Pflicht, Kontoauswahl im Restore)
+ACCOUNT_1_ONEDRIVE_EMAIL=""
+
+# Beispiel zweiter Account:
+# ACCOUNT_2_NAME="Familie"
+# ACCOUNT_2_REMOTE="onedrive_familie"
+# ACCOUNT_2_TARGET="/share/Backup/OneDrive_Familie"
+# ACCOUNT_2_FOLDERS="Dokumente Fotos"
+# ACCOUNT_2_EMAIL="familie@example.de"
+# ACCOUNT_2_CRYPT="0"
+
+# ── Globale Einstellungen ──────────────────────────────────────────────────────
+ADMIN_EMAIL="anna@example.com"
+BACKUP_TIME="02:00"
+BACKUP_DAYS="1 2 3 4 5 6 7"
+LOG_MAX_MB="50"
+
+SMTP_HOST=""
+SMTP_PORT="587"
+SMTP_USER=""
+SMTP_PASS=""
+EMAIL_ON_ERROR="0"
+
+# Rückwärtskompatibilität (wird ignoriert wenn ACCOUNT_COUNT gesetzt)
+REMOTE_NAME="onedrive"
+
+# ── Git-Sicherung (Mirror + Snapshot) ──────────────────────────────────────────
+# Ohne GIT_REPOS und GIT_SRC_PATHS bleibt die Git-Sicherung aus.
+# GIT_REPOS: "name|https-url" durch Leerzeichen getrennt. Token liegt in /data/config/git.env (GIT_TOKEN=...)
+# GIT_SRC_PATHS: "name|pfad" relativ zum rrsync-Root auf der Quelle. SSH-Key: /data/config/id_backup
+GIT_BACKUP_TIME="21:00"
+GIT_BACKUP_DAYS="1 2 3 4 5 6 7"
+GIT_TARGET="/share/Backup/repo-backups"
+GIT_RETENTION_DAYS="14"
+GIT_RETENTION_MONTHS="12"
+GIT_REPOS=""
+GIT_SRC_HOST=""
+GIT_SRC_USER=""
+GIT_SRC_PATHS=""
+
+# IMAP-Postfaecher (Pflege im Dashboard, Reiter "E-Mail (IMAP)"; Passwoerter NUR im Vault, nie hier)
+IMAP_COUNT="0"
