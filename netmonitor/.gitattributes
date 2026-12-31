@@ -1,0 +1,2 @@
+# Dateien bytegenau ausliefern, sonst stimmt die SHA-256 nach dem Klonen unter Windows nicht
+* -text

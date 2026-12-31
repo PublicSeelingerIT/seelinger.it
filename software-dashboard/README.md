@@ -20,7 +20,7 @@ powershell.exe -STA -ExecutionPolicy Bypass -File .\software-dashboard.ps1
 Zum Ausprobieren ohne Wirkung `-DryRun` anhängen, dann werden Installationen nur protokolliert.
 
 ## So wird daraus eine EXE
-Eine fertige EXE gibt es bewusst nicht. Den Code kannst du [hier lesen](software-dashboard.ps1) und dann selbst umwandeln.
+Eine fertige EXE gibt es bewusst nicht. Den Code können Sie [hier lesen](software-dashboard.ps1) und dann selbst umwandeln.
 
 - **Wer:** ein normaler Windows-Benutzer, Administratorrechte braucht erst das fertige Programm
 - **Wo:** Windows 10 oder 11, Datei im Ordner „Downloads“
@@ -41,7 +41,7 @@ Eine fertige EXE gibt es bewusst nicht. Den Code kannst du [hier lesen](software
    ```
 4. **EXE erzeugen:**
    ```powershell
-   Invoke-PS2EXE -InputFile .\software-dashboard.ps1 -OutputFile .\software-dashboard.exe -noConsole -requireAdmin -STA -title 'Seelinger.IT - Software- & Update-Dashboard' -company 'seelinger.it' -product 'Seelinger.IT - Software- & Update-Dashboard'
+   Invoke-PS2EXE -InputFile .\software-dashboard.ps1 -OutputFile .\software-dashboard.exe -noConsole -requireAdmin -STA -title 'Seelinger IT - Software- & Update-Dashboard' -company 'seelinger.it' -product 'Seelinger IT - Software- & Update-Dashboard'
    ```
 5. **Starten:** Doppelklick auf `software-dashboard.exe` und die Abfrage der Administratorrechte bestätigen.
 
@@ -57,6 +57,23 @@ Eine fertige EXE gibt es bewusst nicht. Den Code kannst du [hier lesen](software
 | Virenscanner meldet sich | Bei PS2EXE-Dateien ein bekannter Fehlalarm. Im Zweifel die PS1 direkt starten |
 | `Invoke-PS2EXE` wird nicht gefunden | Fenster schließen, Windows PowerShell neu öffnen, Schritt 3 wiederholen |
 | `Install-Module` oder `Invoke-PS2EXE` ist gesperrt (Ausführungsrichtlinie) | Vorher `Set-ExecutionPolicy -Scope Process Bypass` eingeben, gilt nur für dieses Fenster |
+
+## Eigene Fassung aus dem Quellcode
+| Datei | Inhalt |
+|---|---|
+| `software-dashboard.ps1` | fertiges Skript mit eingebetteter Paketliste, dafür genügt diese eine Datei |
+| `scripts/Show-ChocoDashboard.ps1` | Quellskript |
+| `scripts/packages.json` | Paketliste mit Bundles |
+| `build/Build-ChocoDashboardExe.ps1` | setzt beides zusammen und baut auf Wunsch die EXE |
+| `build/dashboard.ico` | Symbol der EXE |
+
+Paketliste oder Quellskript ändern, dann in **Windows PowerShell 5.1** im Ordner `build`:
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\Build-ChocoDashboardExe.ps1
+```
+Das Ergebnis sind `release\software-dashboard.ps1` und `build\software-dashboard.exe`. Fehlt das Modul `ps2exe`, wird es für Ihren Benutzer installiert. Mit `-NurPS1` entsteht nur das Skript, das geht auch mit `pwsh` und unter Linux. `-FuerWebseite` ist nur für die Pflege von seelinger.it gedacht. `Show-ChocoDashboard.ps1` immer als UTF-8 mit BOM speichern, sonst sind die Umlaute falsch.
+
+**SHA-256 von `software-dashboard.ps1` (Version 3.8):** `BAC479C0970A54005AFC4298B53729D4B5333F13D5879C04659C5F42443EBA90`, prüfen mit `Get-FileHash .\software-dashboard.ps1`
 
 ## Startparameter
 | Parameter | Bedeutung |
@@ -74,4 +91,4 @@ Eine fertige EXE gibt es bewusst nicht. Den Code kannst du [hier lesen](software
 - Aus `powershell.exe` starten, nicht aus der ISE.
 
 ## Lizenz
-Freeware, © 2026 Torsten Seelinger, [Seelinger.IT](https://seelinger.it). Bedingungen in [LICENSE.txt](LICENSE.txt). „Chocolatey“ ist eine Marke der Chocolatey Software, Inc., zu der keine Verbindung besteht.
+[MIT](LICENSE.txt), © 2026 Torsten Seelinger, [Seelinger IT](https://seelinger.it). Sie dürfen den Code nutzen, anpassen und weitergeben, auch gewerblich, solange der Lizenztext mit dem Namen dabei bleibt. Ohne Gewährleistung. „Chocolatey“ ist eine Marke der Chocolatey Software, Inc., zu der keine Verbindung besteht.
