@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "bundles": [
+    {
+      "id": "standard",
+      "name": "Standard",
+      "description": "Basis-Software fuer jeden Arbeitsplatz: PDF, Packer, Office, Backup",
+      "packages": ["foxitreader", "7zip", "libreoffice-fresh", "veeam-agent"]
+    },
+    {
+      "id": "admin",
+      "name": "Admin-Tools",
+      "description": "Werkzeuge fuer Administration und Netzwerk",
+      "packages": ["putty", "winscp", "filezilla", "wireshark"]
+    }
+  ],
+  "packages": [
+    { "id": "googlechrome",                   "name": "Google Chrome",             "category": "Browser",     "description": "Webbrowser von Google", "args": "--ignore-checksums" },
+    { "id": "firefox",                        "name": "Mozilla Firefox",           "category": "Browser",     "description": "Webbrowser von Mozilla" },
+
+    { "id": "foxitreader",                    "name": "Foxit PDF Reader",          "category": "Office",      "description": "PDF-Reader" },
+    { "id": "libreoffice-fresh",              "name": "LibreOffice",               "category": "Office",      "description": "Office-Suite (Writer, Calc, Impress)" },
+    { "id": "thunderbird",                    "name": "Mozilla Thunderbird",       "category": "Office",      "description": "Mail-Client" },
+    { "id": "zoom",                           "name": "Zoom",                      "category": "Office",      "description": "Videokonferenz" },
+    { "id": "drawio",                         "name": "draw.io",                   "category": "Office",      "description": "Diagramme und Netzplaene" },
+
+    { "id": "7zip",                           "name": "7-Zip",                     "category": "Werkzeuge",   "description": "Packer fuer ZIP, 7z, RAR" },
+    { "id": "notepadplusplus",                "name": "Notepad++",                 "category": "Werkzeuge",   "description": "Texteditor mit Syntax-Highlighting" },
+    { "id": "sublimetext4",                   "name": "Sublime Text 4",            "category": "Werkzeuge",   "description": "Texteditor" },
+    { "id": "deskpins",                       "name": "DeskPins",                  "category": "Werkzeuge",   "description": "Fenster im Vordergrund halten" },
+    { "id": "rufus",                          "name": "Rufus",                     "category": "Werkzeuge",   "description": "Bootfaehige USB-Sticks erstellen" },
+    { "id": "balabolka",                      "name": "Balabolka",                 "category": "Werkzeuge",   "description": "Text-to-Speech" },
+
+    { "id": "putty",                          "name": "PuTTY",                     "category": "Netzwerk",    "description": "SSH- und Telnet-Client" },
+    { "id": "winscp",                         "name": "WinSCP",                    "category": "Netzwerk",    "description": "SFTP- und SCP-Client" },
+    { "id": "filezilla",                      "name": "FileZilla Client",          "category": "Netzwerk",    "description": "FTP-Client" },
+    { "id": "filezilla.server",               "name": "FileZilla Server",          "category": "Netzwerk",    "description": "FTP-Server" },
+    { "id": "wireshark",                      "name": "Wireshark",                 "category": "Netzwerk",    "description": "Netzwerk-Analyse (Paket-Mitschnitt)" },
+    { "id": "nmap",                           "name": "Nmap",                      "category": "Netzwerk",    "description": "Portscanner und Netzwerk-Discovery" },
+    { "id": "tftpd32",                        "name": "Tftpd32",                   "category": "Netzwerk",    "description": "TFTP-, DHCP- und Syslog-Server" },
+
+    { "id": "teamviewer",                     "name": "TeamViewer",                "category": "Remote",      "description": "Fernwartung" },
+    { "id": "rdmfree",                        "name": "Remote Desktop Manager Free","category": "Remote",     "description": "Verwaltung von RDP- und SSH-Verbindungen" },
+    { "id": "citrix-workspace",               "name": "Citrix Workspace App",      "category": "Remote",      "description": "Citrix-Client (Nachfolger des Receiver)" },
+    { "id": "vmrc",                           "name": "VMware Remote Console",     "category": "Remote",      "description": "Konsolenzugriff auf VMware-VMs" },
+
+    { "id": "veeam-agent",                    "name": "Veeam Agent for Windows",   "category": "Backup",      "description": "Backup-Agent" },
+
+    { "id": "powershell-core",                "name": "PowerShell 7",              "category": "Entwicklung", "description": "PowerShell Core (pwsh)" },
+    { "id": "visualstudio2022community",      "name": "Visual Studio 2022 Community","category": "Entwicklung","description": "IDE - Achtung, mehrere GB Download" },
+    { "id": "sql-server-management-studio",   "name": "SQL Server Management Studio","category": "Entwicklung","description": "SSMS" },
+    { "id": "ms-reportviewer2015",            "name": "MS Report Viewer 2015",     "category": "Entwicklung", "description": "Report-Viewer-Laufzeit" },
+    { "id": "logparserstudio",                "name": "Log Parser Studio",         "category": "Entwicklung", "description": "GUI fuer Microsoft Log Parser" },
+
+    { "id": "az.powershell",                  "name": "Azure PowerShell (Az)",     "category": "Cloud",       "description": "Az-Module fuer Azure" },
+    { "id": "microsoftazurestorageexplorer",  "name": "Azure Storage Explorer",    "category": "Cloud",       "description": "GUI fuer Azure Storage" }
+  ]
+}
